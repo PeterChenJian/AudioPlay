@@ -1,7 +1,7 @@
-// ports/app/story.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/app/story.js v1.9.1 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 按同意状态展示有声书目录和队列，仅在手动选择时缓存单章。
+// updated: 2026-12-15T20:15:26+08:00
+// desc: 用单一授权开关呈现在线状态，支持先查看条款并在开启时单独确认。
 
 let browse = { kind: 'queue' },
   epoch = 0,
@@ -167,15 +167,36 @@ function storyView() {
     rows = $('rows'),
     foot = $('foot'),
     b = browse
-  const sw = button(t('online_stories') + '  ' + (db.consent ? '●' : '○'), consent)
+  const labels = {
+    zh: ['在线访问授权', '已关闭', '已开启', '开启后可搜索和收听恋听网的有声故事。开启前请阅读并同意使用条款。'],
+    'zh-Hant': ['線上存取授權', '已關閉', '已開啟', '開啟後可搜尋和收聽戀聽網的有聲故事。開啟前請閱讀並同意使用條款。'],
+    en: ['Online access', 'Off', 'On', 'Read and accept the terms to search and play stories from Ting55.'],
+    ja: ['オンライン利用許可', 'オフ', 'オン', '利用規約に同意すると、Ting55 の作品を検索・再生できます。'],
+    ko: ['온라인 접근 권한', '꺼짐', '켜짐', '약관에 동의하면 Ting55의 이야기를 검색하고 들을 수 있습니다.'],
+    fr: ['Accès en ligne', 'Désactivé', 'Activé', 'Acceptez les conditions pour rechercher et écouter des récits sur Ting55.'],
+    es: ['Acceso en línea', 'Desactivado', 'Activado', 'Acepta las condiciones para buscar y escuchar historias de Ting55.'],
+  }
+  const [title, off, on, hint] = labels[locale()] || labels.en
+  const card = el('div', 'access-card')
+  const sw = button(title, consent)
+  sw.className = 'access-switch'
   sw.setAttribute('role', 'switch')
   sw.setAttribute('aria-checked', String(db.consent))
-  foot.append(sw)
+  const shield = el('span', 'access-icon')
+  shield.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2 3.8 5.3V11Q4 18 12 22Q20 18 20.2 11V5.3Z"/><path d="m8.5 11.6 2.4 2.4 4.9-5"/></svg>'
+  sw.replaceChildren(shield, el('strong', '', title), el('span', 'access-state', db.consent ? on : off), el('span', 'access-track'))
+  card.append(sw)
+  tools.append(card)
   if (!db.consent) {
-    rows.append(el('p', '', t('terms_title')), button(t('terms_enable'), consent))
+    const details = el('div', 'access-details')
+    const description = el('p', '', hint)
+    description.id = 'access-hint'
+    sw.setAttribute('aria-describedby', description.id)
+    const terms = button(t('terms_title'), () => ask(t('terms_title'), t('terms_body'), 'info'))
+    details.append(description, terms)
+    card.append(details)
     return
   }
-  sw.className = 'accent'
   const nav = el('div', 'bar'),
     search = el('div', 'bar'),
     q = el('input')

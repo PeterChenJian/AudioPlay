@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.1 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 用真实解码器和隔离样例验证播放、状态恢复、同意门槛和单章缓存。
+// updated: 2026-12-15T20:15:26+08:00
+// desc: 通过真实开关验证预览条款、取消、勾选授权及关闭后的离线状态。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -70,7 +70,14 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("command('next')")
     await wait("db.id==='demo_two' && playing")
     await run("audio.pause();seek(2);progress(true);panel('stories')")
-    await run('consent();void 0')
+    const access = "document.querySelector('.access-switch')"
+    await snap('access-off')
+    assert.equal(await run(access + ".getAttribute('aria-checked')"), 'false')
+    await run("document.querySelector('.access-details button').click()")
+    await wait("$('modal').open && !document.querySelector('#content input')")
+    await run("$('modal').close()")
+    await run(access + '.click()')
+    await wait("$('modal').open")
     await delay(150)
     await snap('terms')
     assert.equal(await run("!db.consent && document.querySelector('footer .accent').disabled"), true)
@@ -123,8 +130,13 @@ module.exports = async function smoke(win, mini, app, native) {
           .join(''),
       )
     }
-    await run("host.call('online',{enabled:true})")
-    await run("db.consent=true;panel('stories');visit({kind:'catalog',path:'/tuijian',num:1})")
+    await run("panel('stories')")
+    await run(access + '.click()')
+    await wait("$('modal').open")
+    await run("document.querySelector('#content input').click();document.querySelector('footer .accent').click()")
+    await wait(access + ".getAttribute('aria-checked')==='true'")
+    await snap('access-on')
+    await run("visit({kind:'catalog',path:'/tuijian',num:1})")
     assert.equal(await run('browse.items[0].title'), 'Fixture')
     await run("visit({...browse.items[0],kind:'book'})")
     assert.equal(await run('join(browse.items)'), 2)
@@ -137,7 +149,7 @@ module.exports = async function smoke(win, mini, app, native) {
     assert.deepEqual(await run("host.call('cached')"), ['42-1'])
     await run("load('online',db.queue[0].id,true)")
     await wait('ready && playing && duration>0')
-    await run('consent()')
+    await run(access + '.click()')
     await wait("!playing && !db.consent && db.list==='demo'")
     await assert.rejects(native.page({ path: '/' }))
     global.fetch = oldFetch
