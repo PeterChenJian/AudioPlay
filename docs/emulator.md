@@ -1,7 +1,7 @@
-<!-- docs/emulator.md v1.0.1 | author: Peter | copyright (c) 2026 Peter
+<!-- docs/emulator.md v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-14T14:52:46+08:00
-     desc: 模拟器搭建与操作记录（含 /dev/kvm 排障）；统一 AudioPlay 命名。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 更新模拟器安装与验收说明，保留用于升级的应用标识。 -->
 
 # 在模拟器里看到这个 APK
 
@@ -124,7 +124,7 @@ adb shell am start -n com.example.audioplay/.MainActivity
 ./scripts/verify-apk.sh          # 16 项检查：签名 / 清单 / dex 类 / 资源引用闭合
 ```
 
-当前离线产物 `app/build-manual/AudioPlay-debug-1.0.1.apk` 全部 PASS。
+当前离线产物位于 `app/build-manual/<version>/PPlayer-debug-<version>.apk`。
 ## 验收清单
 
 - [ ] App 图标出现在 launcher（绿色底 + 白色三角形）

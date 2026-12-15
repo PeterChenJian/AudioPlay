@@ -1,9 +1,9 @@
-<!-- app/src/main/res/values-b+zh+Hant/strings.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-b+zh+Hant/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T14:00:45+08:00
-     desc: 提供本地化播放器、单章缓存和在线故事使用条款。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
 <resources>
-    <string name="app_name">AudioPlay</string>
+    <string name="app_name">純聽</string>
     <string name="play">播放</string>
     <string name="pause">暫停</string>
     <string name="previous">上一首</string>
@@ -157,4 +157,7 @@
     <string name="demo_two">A 小調下行</string>
     <string name="demo_three">五聲音階</string>
     <string name="online_cache_busy">請等待目前快取完成或先取消任務。</string>
+    <string name="widget_add">加入桌面小工具</string>
+    <string name="widget_description">在主畫面查看進度、播放、暫停或切換曲目。</string>
+    <string name="slogan">讓聆聽回歸純粹。</string>
 </resources>

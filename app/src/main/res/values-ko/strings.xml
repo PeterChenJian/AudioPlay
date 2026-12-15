@@ -1,9 +1,9 @@
-<!-- app/src/main/res/values-ko/strings.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ko/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T14:00:45+08:00
-     desc: 提供本地化播放器、单章缓存和在线故事使用条款。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
 <resources>
-    <string name="app_name">AudioPlay</string>
+    <string name="app_name">PPlayer</string>
     <string name="play">재생</string>
     <string name="pause">일시 정지</string>
     <string name="previous">이전 곡</string>
@@ -157,4 +157,7 @@
     <string name="demo_two">가단조 하행</string>
     <string name="demo_three">5음 음계</string>
     <string name="online_cache_busy">저장이 끝날 때까지 기다리거나 먼저 취소하세요.</string>
+    <string name="widget_add">위젯 추가</string>
+    <string name="widget_description">홈 화면에서 재생, 일시 정지 및 곡 전환을 제어하세요.</string>
+    <string name="slogan">오직 듣는 즐거움.</string>
 </resources>

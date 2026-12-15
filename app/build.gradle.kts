@@ -1,7 +1,7 @@
-// app/build.gradle.kts v1.0.1 | author: Peter | copyright (c) 2026 Peter
+// app/build.gradle.kts v1.7.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T14:30+08:00
-// updated: 2026-12-14T14:52:46+08:00
-// desc: 配置 AudioPlay 的包名、签名、构建风味及关于弹窗元数据。
+// updated: 2026-12-15T15:02:21+08:00
+// desc: 保留原包名、签名配置和构建风味，使纯听可以覆盖升级。
 
 import java.util.Properties
 

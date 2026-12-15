@@ -1,7 +1,7 @@
-// MainActivity.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T14:00:45+08:00
-// desc: 连接应用语言、在线许可和播放队列，按当前语言显示标题。
+// updated: 2026-12-15T15:43:26+08:00
+// desc: 关于页注明 PPlayer 的全称 Pure Player，并支持添加桌面组件。
 
 package com.example.audioplay
 
@@ -67,7 +67,7 @@ class MainActivity : Activity() {
 
     private val playbackConnection = object : ServiceConnection {
         /**
-         * 连接现有播放或冷启动恢复。
+         * 连接现有播放或恢复与桌面组件共享的队列。
          * @param name 服务组件名
          * @param binder 同进程播放服务 Binder
          * @return Unit，无异常
@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             val service = (binder as PlaybackService.LocalBinder).service
             playback = service
             service.onChanged = ::renderPlayback
-            if (service.currentTrack == null) service.restore(library.current.sortedTracks(), onlinePanel::tracksForBook)
+            if (service.currentTrack == null) service.restore()
             else renderPlayback(null)
         }
 
@@ -309,11 +309,14 @@ class MainActivity : Activity() {
     private fun appVersion(): String = BuildConfig.VERSION_NAME
 
     /**
-     * 展示应用信息和联系邮箱，保留构建时间戳中的原始日期。
+     * 展示 PPlayer 全称和应用信息，支持的桌面可快捷添加组件。
      * @return Unit，无参数，无额外异常。
      */
     private fun showAboutDialog() {
         val lines = listOf(
+            getString(R.string.brand_full),
+            getString(R.string.slogan),
+            "",
             getString(R.string.about_author, BuildConfig.APP_AUTHOR),
             getString(R.string.about_description, BuildConfig.APP_DESCRIPTION),
             getString(R.string.about_version, appVersion()),
@@ -322,8 +325,18 @@ class MainActivity : Activity() {
             getString(R.string.about_email),
         ).joinToString("\n")
         AlertDialog.Builder(this)
-            .setTitle(R.string.about_title)
+            .setTitle(getString(R.string.about_title) + " · " + getString(R.string.app_name))
             .setMessage(lines)
+            .apply {
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    val manager = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
+                    if (manager.isRequestPinAppWidgetSupported) {
+                        setNeutralButton(R.string.widget_add) { _, _ ->
+                            manager.requestPinAppWidget(ComponentName(this@MainActivity, PlaybackWidget::class.java), null, null)
+                        }
+                    }
+                }
+            }
             .setPositiveButton(R.string.ok, null)
             .show()
     }

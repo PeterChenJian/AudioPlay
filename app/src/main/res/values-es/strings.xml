@@ -1,9 +1,9 @@
-<!-- app/src/main/res/values-es/strings.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-es/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T14:00:45+08:00
-     desc: 提供本地化播放器、单章缓存和在线故事使用条款。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
 <resources>
-    <string name="app_name">AudioPlay</string>
+    <string name="app_name">PPlayer</string>
     <string name="play">Reproducir</string>
     <string name="pause">Pausa</string>
     <string name="previous">Anterior</string>
@@ -158,4 +158,7 @@
     <string name="demo_two">La menor descendente</string>
     <string name="demo_three">Escala pentatónica</string>
     <string name="online_cache_busy">Espera a que termine la descarga o cancélala.</string>
+    <string name="widget_add">Añadir widget</string>
+    <string name="widget_description">Reproduce, pausa o cambia de pista desde la pantalla de inicio.</string>
+    <string name="slogan">Solo escucha. Nada más.</string>
 </resources>

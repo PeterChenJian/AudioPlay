@@ -1,9 +1,9 @@
-<!-- app/src/main/res/values/strings.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T14:00:45+08:00
-     desc: 提供本地化播放器、单章缓存和在线故事使用条款。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
 <resources>
-    <string name="app_name">AudioPlay</string>
+    <string name="app_name">PPlayer</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="previous">Previous</string>
@@ -158,4 +158,8 @@
     <string name="demo_two">Descending A minor</string>
     <string name="demo_three">Pentatonic scale</string>
     <string name="online_cache_busy">Wait for the download to finish or cancel it first.</string>
+    <string name="widget_add">Add widget</string>
+    <string name="widget_description">Play, pause or change tracks from your home screen.</string>
+    <string name="slogan">Just Listen. Nothing Else.</string>
+    <string name="brand_full" translatable="false">PPlayer · Pure Player</string>
 </resources>

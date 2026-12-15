@@ -1,0 +1,114 @@
+<!-- playback_widget.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T15:03:01+08:00
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 在桌面居中排布唱盘、品牌、曲名、进度及三键播放控制。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp"
+    android:background="@drawable/bg_widget">
+
+    <LinearLayout
+        android:id="@+id/widgetOpen"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:src="@drawable/widget_vinyl"
+            android:contentDescription="@string/app_name" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widgetBrand"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textStyle="bold"
+                android:textSize="11sp"
+                android:textColor="#FFFF9396" />
+
+            <TextView
+                android:id="@+id/widgetTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/demo_one"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <ProgressBar
+                    android:id="@+id/widgetProgress"
+                    style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="5dp"
+                    android:layout_weight="1"
+                    android:progressTint="@color/accent"
+                    android:progressBackgroundTint="@color/outline"
+                    android:progress="0"
+                    android:max="100" />
+                <TextView
+                    android:id="@+id/widgetTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/status_default"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/widgetPrevious"
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/previous"
+            android:background="@android:color/transparent"
+            android:src="@drawable/ic_skip_previous" />
+        <ImageButton
+            android:id="@+id/widgetToggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@string/play"
+            android:background="@drawable/bg_play_button"
+            android:src="@drawable/ic_play" />
+        <ImageButton
+            android:id="@+id/widgetNext"
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/next"
+            android:background="@android:color/transparent"
+            android:src="@drawable/ic_skip_next" />
+    </LinearLayout>
+</LinearLayout>

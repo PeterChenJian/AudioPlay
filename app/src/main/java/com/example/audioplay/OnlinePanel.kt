@@ -1,7 +1,7 @@
-// OnlinePanel.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// OnlinePanel.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-15T13:55:08+08:00
-// desc: 在用户同意后开放在线书目，只在章节行提供手动缓存。
+// updated: 2026-12-15T15:02:21+08:00
+// desc: 共享在线队列读取逻辑，使桌面组件也能按许可恢复已选章节。
 
 package com.example.audioplay
 
@@ -37,7 +37,7 @@ class OnlinePanel(
     private var request: Future<*>? = null
     private var generation = 0
     private val preferences = activity.getSharedPreferences("ting55_online_queue", Context.MODE_PRIVATE)
-    private var queue = readQueue()
+    private var queue = readOnlineQueue(activity)
     private var filter = Filter()
     private var page = 1
     private var catalog: Ting55.Catalog? = null
@@ -564,13 +564,6 @@ class OnlinePanel(
         queueChanged(tracks)
     }
 
-    /** @return 存储在本机的有效在线曲目 */
-    private fun readQueue(): List<Track> = runCatching {
-        val values = JSONArray(preferences.getString("tracks", "[]"))
-        (0 until values.length()).mapNotNull { index -> values.optJSONObject(index)?.let(Track::fromJson) }
-            .filter { it.online != null }
-    }.getOrDefault(emptyList())
-
     /**
      * 为列表切换单选浏览或多选模式。
      * @param titles 列表行标题
@@ -666,3 +659,16 @@ class OnlinePanel(
     /** @param value dp 值 @return 对应像素值 */
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 }
+
+
+/**
+ * 从本地读取持久化章节，不触发联网，供页面和桌面播放共用。
+ * @param context 应用或页面上下文
+ * @return 有效的在线曲目，数据损坏时返回空列表，无额外异常
+ */
+internal fun readOnlineQueue(context: android.content.Context): List<Track> = runCatching {
+    val preferences = context.getSharedPreferences("ting55_online_queue", android.content.Context.MODE_PRIVATE)
+    val values = JSONArray(preferences.getString("tracks", "[]"))
+    (0 until values.length()).mapNotNull { index -> values.optJSONObject(index)?.let(Track::fromJson) }
+        .filter { it.online != null }
+}.getOrDefault(emptyList())

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/verify-apk.sh v1.5.1 | author: Peter | copyright (c) 2026 Peter
+# scripts/verify-apk.sh v1.7.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-15T10:06:17+08:00
-# desc: 从当前版本目录选择最新安装包，核验签名、内容及元数据。
+# updated: 2026-12-15T15:02:21+08:00
+# desc: 验收纯听安装包的品牌名称、桌面组件声明和播控实现。
 # 产物验收：签名 / 清单 / dex 完整性 / 资源引用闭合。全部只读，不改动任何文件。
 set -uo pipefail
 
@@ -37,6 +37,11 @@ echo "$BADGING" | grep -Fq "launchable-activity: name='$APP_ID.MainActivity'" \
   && ok "启动 Activity 已声明" || bad "缺少 launcher Activity"
 echo "$BADGING" | grep -Fq "application-label:'$APP_NAME'" && ok "应用名正确" || bad "应用名异常"
 
+if "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml | grep -F 'android.appwidget.action.APPWIDGET_UPDATE' >/dev/null; then
+  ok "声明桌面播放组件"
+else
+  bad "缺少桌面组件更新声明"
+fi
 echo "== 内容"
 for f in classes.dex resources.arsc AndroidManifest.xml res/raw/track_one.wav; do
   unzip -l "$APK" 2>/dev/null | grep -q " $f\$" && ok "含 $f" || bad "缺 $f"
@@ -57,7 +62,7 @@ if grep -qE "Landroidx/|Lcom/google/android/material" "$DEXDUMP_OUT"; then
 else
   ok "零 AndroidX 引用"
 fi
-for c in MainActivity VinylView AudioPlay Library Queue AudioIndex TrackAdapter PlaybackService OnlinePanel Ting55 databinding/ActivityMainBinding; do
+for c in MainActivity VinylView AudioPlay Library Queue AudioIndex TrackAdapter PlaybackService PlaybackWidget OnlinePanel Ting55 databinding/ActivityMainBinding; do
   grep -Fq "L${APP_ID//./\/}/$c;" "$DEXDUMP_OUT" && ok "含 $c" || bad "缺 $c"
 done
 

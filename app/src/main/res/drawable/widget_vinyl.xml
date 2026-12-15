@@ -1,0 +1,15 @@
+<!-- widget_vinyl.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T15:03:01+08:00
+     updated: 2026-12-15T15:03:01+08:00
+     desc: 用同心声槽、反光和唱片红标签缩绘桌面组件的黑胶唱盘。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="46dp" android:height="46dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#111015" android:strokeColor="#756872" android:strokeWidth="1"
+        android:pathData="M24,1a23,23 0,1 0,0 46a23,23 0,1 0,0 -46"/>
+    <path android:fillColor="#00000000" android:strokeColor="#39343D" android:strokeWidth="0.7"
+        android:pathData="M24,4a20,20 0,1 0,0 40a20,20 0,1 0,0 -40 M24,7a17,17 0,1 0,0 34a17,17 0,1 0,0 -34 M24,10a14,14 0,1 0,0 28a14,14 0,1 0,0 -28 M24,13a11,11 0,1 0,0 22a11,11 0,1 0,0 -22"/>
+    <path android:fillColor="#25FFFFFF" android:pathData="M24,24L6,12Q10,6 17,3Z M24,24L42,36Q38,42 31,45Z"/>
+    <path android:fillColor="@color/accent" android:pathData="M24,15a9,9 0,1 0,0 18a9,9 0,1 0,0 -18"/>
+    <path android:fillColor="#FFDFCF" android:pathData="M24,21a3,3 0,1 0,0 6a3,3 0,1 0,0 -6"/>
+</vector>

@@ -1,7 +1,7 @@
-<!-- docs/offline-build.md v1.5.1 | author: Peter | copyright (c) 2026 Peter
+<!-- docs/offline-build.md v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T10:17:49+08:00
-     desc: 记录生产密钥库、登录密钥环、查询及备份方法，避免重启后丢失签名。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 说明纯听安装包路径和沿用的签名身份，防止改名影响覆盖安装。 -->
 
 # 离线构建链路（不依赖 Gradle）
 
@@ -15,13 +15,15 @@
 
 ```bash
 ./scripts/build-manual.sh
-# 产物 app/build-manual/<version>/AudioPlay-debug-<version>.apk（已 v1/v2/v3 签名）
+# 产物 app/build-manual/<version>/PPlayer-debug-<version>.apk（已 v1/v2/v3 签名）
 ```
 
 前置：`mise install` 管理的 JDK 17、`~/android-sdk`（build-tools 34.0.0 + platforms;android-34）、
 `~/.gradle/caches` 里有 kotlin-stdlib 1.9.24。全部命中时约 20 秒。
 
 ## 生产签名与查询
+
+PPlayer（纯听）沿用 AudioPlay 的 Android 包名和生产签名。下方密钥库路径、密钥环名称和别名保留原值，以支持原用户覆盖升级。
 
 在已解锁的桌面登录会话中，从项目根目录执行以下命令。系统需要 Python 的 PyGObject 与 libsecret 绑定。
 
@@ -35,7 +37,7 @@ BUILD_TYPE=release mise exec -- ./scripts/build-manual.sh
 mise exec -- ./scripts/verify-apk.sh
 ```
 
-生产包和两份清单位于 `app/build-manual/<version>/`，安装包名为 `AudioPlay-release-<version>.apk`。
+生产包和两份清单位于 `app/build-manual/<version>/`，安装包名为 `PPlayer-release-<version>.apk`。
 构建中间文件放在 `work/`，不要从该目录分发安装包。
 
 | 查询项 | 保存位置或用途 |
@@ -65,7 +67,7 @@ mise exec -- ./scripts/verify-apk.sh
 | ViewBinding | `tools/gen_viewbinding.py` | `gen/**/ActivityMainBinding.java` |
 | 编译顺序 | javac(R) → kotlinc(VinylView) → javac(Binding) → kotlinc(源码) | `work/classes` |
 | dex | `d8` | `classes.dex`（1047 类） |
-| 打包签名 | zip + keytool + `apksigner` | `AudioPlay-debug-1.0.1.apk` |
+| 打包签名 | zip + keytool + `apksigner` | `PPlayer-debug-<version>.apk` |
 
 ## 关键坑（都已踩过并修）
 

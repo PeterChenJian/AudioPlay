@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T13:59:46+08:00
-// desc: 按许可恢复在线内容，为通知和媒体会话提供本地化标题。
+// updated: 2026-12-15T15:03:55+08:00
+// desc: 让桌面和通知共用播放服务，冷启动恢复队列并向组件同步进度。
 
 package com.example.audioplay
 
@@ -52,10 +52,11 @@ class PlaybackService : Service() {
     val durationMs get() = if (player.isPrepared) player.durationMs else savedDuration
 
     private val checkpoint = object : Runnable {
-        /** 播放期间定期保存后台进度。返回 Unit，无异常。 */
+        /** 播放期间定期保存进度并更新已添加的桌面组件。返回 Unit，无异常。 */
         override fun run() {
             if (player.isPlaying) {
                 saveProgress()
+                PlaybackWidget.sync(this@PlaybackService, playRequested)
                 mainHandler.postDelayed(this, 3000L)
             }
         }
@@ -73,25 +74,18 @@ class PlaybackService : Service() {
             .putInt("position", positionMs).putInt("duration", durationMs).apply()
     }
 
-    /**
-     * 仅对已启用的来源恢复队列，失效记录回退到当前列表首项。
-     * @param local 当前本地列表
-     * @param online 按书籍编号取出仍在队列中的章节
-     * @return Unit，无异常
-     */
-    fun restore(local: List<Track>, online: (Int) -> List<Track>) {
-        val book = bookmark.getInt("book", 0)
-        val tracks = if (book > 0 && StoryAccess.enabled(this)) online(book) else local
-        val key = bookmark.getString("key", null)
-        val index = tracks.indexOfFirst { it.key == key }
-        if (index < 0) {
-            load(local, 0, false)
+    /** 页面和桌面共用队列恢复，失效记录回退到本地首项。返回 Unit，无额外异常。 */
+    fun restore() {
+        val saved = PlaybackResume.read(this)
+        val track = saved.tracks.getOrNull(saved.index)
+        if (track == null) {
+            load(emptyList(), 0, false)
             return
         }
-        queue = Queue(tracks)
-        pendingPosition = bookmark.getInt("position", 0)
-        savedDuration = bookmark.getInt("duration", 0)
-        playTrack(tracks[index], autoplay = false, resume = true)
+        queue = Queue(saved.tracks)
+        pendingPosition = saved.position
+        savedDuration = saved.duration
+        playTrack(track, autoplay = false, resume = true)
     }
 
     /** 初始化会话，异步准备成功后恢复进度再按需播放。返回 Unit，无异常。 */
@@ -146,19 +140,28 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent): IBinder = LocalBinder(this)
 
     /**
-     * 接收媒体通知上的操作。
+     * 从桌面或通知处理播控，服务冷启动时先恢复上次曲目。
      * @param intent 通知操作或用于保持服务存活的启动请求
      * @param flags 系统启动标记
      * @param startId 本次启动标识
-     * @return 结束后由用户主动重新开始播放
+     * @return 结束后由用户主动重新开始播放，无额外异常
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val action = intent?.action
+        if (action != null && !foreground && Build.VERSION.SDK_INT >= 26) {
+            // 桌面首次启动可能还没有队列，先履行前台服务的通知约定。
+            startForeground(NOTIFICATION_ID, notification())
+        }
+        if (action != null && currentTrack == null) restore()
+        when (action) {
             ACTION_TOGGLE -> toggle()
             ACTION_PREVIOUS -> previous()
             ACTION_NEXT -> advance()
         }
-        if (!foreground) stopSelf(startId)
+        if (!foreground) {
+            if (Build.VERSION.SDK_INT >= 26) stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
         return START_NOT_STICKY
     }
 
@@ -352,12 +355,13 @@ class PlaybackService : Service() {
     }
 
     /**
-     * 保存进度并向媒体会话和页面同步状态。
+     * 保存进度并向桌面、媒体会话和页面同步状态。
      * @return Unit，无异常
      * @param error 播放失败详情，正常状态为 null
      */
     private fun publish(error: String? = null) {
         saveProgress()
+        PlaybackWidget.sync(this, playRequested)
         mainHandler.removeCallbacks(checkpoint)
         if (player.isPlaying) mainHandler.postDelayed(checkpoint, 3000L)
         val state = when {
@@ -422,10 +426,11 @@ class PlaybackService : Service() {
         return Notification.Action.Builder(icon, getString(label), pending).build()
     }
 
-    /** 销毁时保存进度并释放播放资源。返回 Unit，无异常。 */
+    /** 销毁时保存进度，将桌面状态重置为暂停并释放播放资源。返回 Unit，无异常。 */
     override fun onDestroy() {
         mainHandler.removeCallbacks(checkpoint)
         saveProgress()
+        PlaybackWidget.sync(this, false)
         onChanged = null
         invalidateSource()
         resolver.shutdownNow()
@@ -434,7 +439,7 @@ class PlaybackService : Service() {
         super.onDestroy()
     }
 
-    private companion object {
+    internal companion object {
         const val CHANNEL_ID = "audio_playback"
         const val NOTIFICATION_ID = 101
         const val ACTION_TOGGLE = "com.example.audioplay.TOGGLE"

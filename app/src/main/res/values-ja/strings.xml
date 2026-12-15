@@ -1,9 +1,9 @@
-<!-- app/src/main/res/values-ja/strings.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ja/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T14:00:45+08:00
-     desc: 提供本地化播放器、单章缓存和在线故事使用条款。 -->
+     updated: 2026-12-15T15:43:26+08:00
+     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
 <resources>
-    <string name="app_name">AudioPlay</string>
+    <string name="app_name">PPlayer</string>
     <string name="play">再生</string>
     <string name="pause">一時停止</string>
     <string name="previous">前の曲</string>
@@ -157,4 +157,7 @@
     <string name="demo_two">イ短調の下降音階</string>
     <string name="demo_three">五音音階</string>
     <string name="online_cache_busy">保存完了を待つか、先に中止してください。</string>
+    <string name="widget_add">ウィジェットを追加</string>
+    <string name="widget_description">ホーム画面から再生、一時停止、曲の切り替えができます。</string>
+    <string name="slogan">ただ、聴くことに集中。</string>
 </resources>

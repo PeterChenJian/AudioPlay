@@ -1,0 +1,9 @@
+<!-- bg_widget.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T15:03:01+08:00
+     updated: 2026-12-15T15:03:01+08:00
+     desc: 为桌面播放器提供圆角深色背景和唱片红渐变。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="24dp" />
+    <gradient android:startColor="#3B222C" android:endColor="#1B1921" android:angle="0" />
+    <stroke android:width="1dp" android:color="#22FFFFFF" />
+</shape>
