@@ -1,0 +1,23 @@
+<!-- app/src/main/res/mipmap-anydpi/ic_launcher.xml v1.8.1 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T16:35:26+08:00
+     updated: 2026-12-15T16:35:26+08:00
+     desc: 为 Android 5 至 7 提供带圆形底色的播放器启动图标。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:fillColor="@color/ic_launcher_background" android:pathData="M54,18a36,36 0,1 0,0 72a36,36 0,1 0,0 -72" />
+    <path android:fillColor="#081426" android:pathData="M54,26a28,28 0,1 0,0 56a28,28 0,1 0,0 -56" />
+    <path android:fillColor="#172D43" android:pathData="M54,54L30,44A26,26 0,0 1,47 29Z M54,54L78,64A26,26 0,0 1,61 79Z" />
+    <path android:strokeColor="#386074" android:strokeWidth="1.1" android:strokeLineCap="round"
+        android:pathData="M31,53A23,23 0,0 1,54 31 M35,53A19,19 0,0 1,54 35 M77,55A23,23 0,0 1,54 77 M73,55A19,19 0,0 1,54 73" />
+    <path android:fillColor="#58EFDA" android:pathData="M54,39a15,15 0,1 0,0 30a15,15 0,1 0,0 -30" />
+    <path android:fillColor="#081426" android:pathData="M49,47Q49,44.5 51.4,45.9L62.5,52.4Q65,54 62.5,55.6L51.4,62.1Q49,63.5 49,61Z" />
+    <path android:strokeColor="#081426" android:strokeWidth="8" android:strokeLineCap="round"
+        android:pathData="M62,70V74 M68,65V74 M74,61V71" />
+    <path android:strokeColor="#58EFDA" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M62,70V74 M68,65V74" />
+    <path android:strokeColor="#FFDC32" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M74,61V71" />
+    </group>
+</vector>

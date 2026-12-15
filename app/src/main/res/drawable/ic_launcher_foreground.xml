@@ -1,13 +1,22 @@
-<!-- app/src/main/res/drawable/ic_launcher_foreground.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/drawable/ic_launcher_foreground.xml v1.8.1 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-14T13:28+08:00
-     desc: 矢量图标资源；本轮 M3 视觉重做时调整过，补文件头以满足共识 2.2。 -->
+     updated: 2026-12-15T16:35:26+08:00
+     desc: 以黑胶、播放键和黄色高音柱组合成适配桌面裁切的播放器标志。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M46,34v40l28,-20z" />
+    <path android:fillColor="#081426" android:pathData="M54,26a28,28 0,1 0,0 56a28,28 0,1 0,0 -56" />
+    <path android:fillColor="#172D43" android:pathData="M54,54L30,44A26,26 0,0 1,47 29Z M54,54L78,64A26,26 0,0 1,61 79Z" />
+    <path android:strokeColor="#386074" android:strokeWidth="1.1" android:strokeLineCap="round"
+        android:pathData="M31,53A23,23 0,0 1,54 31 M35,53A19,19 0,0 1,54 35 M77,55A23,23 0,0 1,54 77 M73,55A19,19 0,0 1,54 73" />
+    <path android:fillColor="#58EFDA" android:pathData="M54,39a15,15 0,1 0,0 30a15,15 0,1 0,0 -30" />
+    <path android:fillColor="#081426" android:pathData="M49,47Q49,44.5 51.4,45.9L62.5,52.4Q65,54 62.5,55.6L51.4,62.1Q49,63.5 49,61Z" />
+    <path android:strokeColor="#081426" android:strokeWidth="8" android:strokeLineCap="round"
+        android:pathData="M62,70V74 M68,65V74 M74,61V71" />
+    <path android:strokeColor="#58EFDA" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M62,70V74 M68,65V74" />
+    <path android:strokeColor="#FFDC32" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M74,61V71" />
 </vector>
