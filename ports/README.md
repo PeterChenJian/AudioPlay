@@ -1,7 +1,7 @@
 <!-- ports/README.md v1.9.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-15T19:20:51+08:00
-     desc: 记录桌面及 Apple 客户端的本机构建、操作及验证边界。 -->
+     updated: 2026-12-15T20:12:29+08:00
+     desc: 说明 Ubuntu 菜单入口的权限修复、升级方式与打包检查。 -->
 # PPlayer 桌面及 Apple 客户端
 
 桌面版通过 Electron 提供本地窗口与系统选取器。iPhone 和 iPad 使用 UIKit、WKWebView、AVPlayer 及 WidgetKit。构建脚本从项目根目录的 `version.properties` 读取版本和作者，并从 Android 资源生成七种语言、使用条款、封面及示例音频。程序启动无需连接开发服务器。
@@ -24,9 +24,13 @@
 
 在线故事默认关闭。每次打开必须先阅读并勾选完整条款。章节目录可单独、选中多章或整书加入队列，只有手动点击单章缓存按钮才会下载。缓存页可暂停、继续、取消及按书清理。暂停会取消本次传输，继续时重新请求该章。每次只处理一个手动下载。关闭在线开关停止在线请求和未完成的任务，已缓存章节仍保留。使用前请阅读[版权和法律说明](../README.md#版权法律责任与争议处理)。
 
+## Ubuntu 应用菜单
+
+旧包安装后如果搜不到 PPlayer，请覆盖安装带修订号的新 DEB。旧包的 /opt/PPlayer 目录只允许 root 访问，GNOME 因此会忽略应用入口。新包将该目录设为 0755。升级后在应用列表搜索 PPlayer，简体中文环境也可搜索“纯听”。可用 gtk-launch pplayer 验证菜单启动。
+
 ## 本机构建
 
-在项目根目录运行以下命令。完整交叉打包在 Ubuntu 上使用系统提供的 dpkg-deb、zip 和 unzip。
+在项目根目录运行以下命令。完整交叉打包在 Ubuntu 上使用系统提供的 dpkg-deb、zip 和 unzip。验收还需要 desktop-file-utils 提供的 desktop-file-validate。Debian 包修订号由 version.properties 中的 deb.revision 指定。
 
 ```bash
 mise install

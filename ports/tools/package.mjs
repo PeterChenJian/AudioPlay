@@ -1,7 +1,7 @@
 // ports/tools/package.mjs v1.9.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 在本机为 Windows、两种 Mac 架构与 Ubuntu 打包并记录校验值。
+// updated: 2026-12-15T20:11:24+08:00
+// desc: 规范 Debian 包目录和文件权限，让 GNOME 能发现并启动播放器。
 
 import fs from 'node:fs'
 import { resolve, dirname, join, basename } from 'node:path'
@@ -17,6 +17,9 @@ const info = JSON.parse(fs.readFileSync(join(work, 'build-info.json')))
 const out = resolve('build/PPlayer-' + info.version)
 if (fs.existsSync(join(bundle, 'smoke.cjs')))
   throw Error('Run prepare.mjs without --test before packaging')
+const revision = fs.readFileSync('version.properties', 'utf8').match(/^deb\.revision=([1-9]\d*)$/m)?.[1]
+if (!revision) throw Error('Missing Debian package revision')
+const debVersion = info.version + '-' + revision
 const requested = process.argv.slice(2)
 const targets = {
   'linux-x64': 'Ubuntu-amd64',
@@ -52,7 +55,7 @@ for (const key of requested.length ? requested : Object.keys(targets)) {
   })
   const asset = join(
     out,
-    info.name + '-' + info.version + '-' + targets[key] + (platform === 'linux' ? '.deb' : '.zip'),
+    info.name + '-' + (platform === 'linux' ? debVersion : info.version) + '-' + targets[key] + (platform === 'linux' ? '.deb' : '.zip'),
   )
   if (platform === 'linux') {
     const deb = join(work, 'deb')
@@ -70,16 +73,24 @@ for (const key of requested.length ? requested : Object.keys(targets)) {
     fs.symlinkSync('/opt/PPlayer/PPlayer', join(deb, 'usr/bin/pplayer'))
     fs.writeFileSync(
       join(deb, 'usr/share/applications/pplayer.desktop'),
-      '[Desktop Entry]\nType=Application\nName=PPlayer\nExec=/opt/PPlayer/PPlayer\nIcon=pplayer\nCategories=Audio;Music;Player;\nTerminal=false\n',
+      '[Desktop Entry]\nType=Application\nName=PPlayer\nExec=/opt/PPlayer/PPlayer\nIcon=pplayer\nName[zh_CN]=PPlayer 纯听\nCategories=AudioVideo;Audio;Music;Player;\nTerminal=false\n',
     )
     fs.writeFileSync(
       join(deb, 'DEBIAN/control'),
       'Package: pplayer\nVersion: ' +
-        info.version +
+        debVersion +
         '\nArchitecture: amd64\nMaintainer: ' +
         info.author +
         ' <peter.chen@30tech.net>\nDepends: libgtk-3-0 | libgtk-3-0t64, libnss3, libasound2 | libasound2t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libgbm1, libxss1, libx11-6, libxkbcommon0, libdrm2, libxcomposite1, libxdamage1, libxrandr2, libcups2 | libcups2t64\nDescription: PPlayer offline audio and audiobook player\n',
     )
+    // Electron 的临时目录可能为 0700。打包前显式设置权限，保留二进制执行位并跳过链接。
+    fs.chmodSync(deb, 0o755)
+    for (const relative of fs.readdirSync(deb, { recursive: true })) {
+      const file = join(deb, relative)
+      const st = fs.lstatSync(file)
+      if (!st.isSymbolicLink())
+        fs.chmodSync(file, st.isDirectory() || (st.mode & 0o111) ? 0o755 : 0o644)
+    }
     fs.chmodSync(join(deb, 'opt/PPlayer/chrome-sandbox'), 0o4755)
     exec('dpkg-deb', ['--root-owner-group', '-Zxz', '-z3', '--build', deb, asset], { stdio: 'inherit' })
     exec('dpkg-deb', ['--info', asset], { stdio: 'inherit' })
@@ -95,7 +106,7 @@ for (const key of requested.length ? requested : Object.keys(targets)) {
   const sha256 = sha(asset)
   fs.writeFileSync(
     asset + '.build-info.json',
-    JSON.stringify({ ...info, platform, arch, asset: basename(asset), sha256 }, null, 2),
+    JSON.stringify({ ...info, ...(platform === 'linux' ? { debVersion, packaged: new Date().toISOString() } : {}), platform, arch, asset: basename(asset), sha256 }, null, 2),
   )
   fs.writeFileSync(asset + '.sha256', sha256 + '  ' + basename(asset) + '\n')
   console.log(asset, sha256)

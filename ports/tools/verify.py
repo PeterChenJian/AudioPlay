@@ -1,7 +1,7 @@
 # ports/tools/verify.py v1.9.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-15T19:20:51+08:00
-# desc: 核验桌面安装包和 Xcode 工程的版本、架构及资源一致性。
+# updated: 2026-12-15T20:11:24+08:00
+# desc: 按普通用户的访问权限验证安装路径、菜单文件与播放器。
 
 from pathlib import Path
 import hashlib
@@ -81,14 +81,27 @@ for system in ('Windows-x64','macOS-x64','macOS-arm64','iOS-iPadOS-Xcode'):
                 assert source.name in project and source.read_bytes()==z.read(base+source.name)
             subprocess.run(['bash','-n'],input=z.read(base+'build-unsigned.sh'),check=True)
     print('PASS',file.name)
-file=out/(prefix+'-Ubuntu-amd64.deb')
+revision=next(line.split('=',1)[1] for line in (root/'version.properties').read_text().splitlines() if line.startswith('deb.revision='))
+deb_version=version+'-'+revision
+file=out/(prefix+'-'+revision+'-Ubuntu-amd64.deb')
+assert json.loads(Path(str(file)+'.build-info.json').read_text())['debVersion']==deb_version
 check_manifest(file)
-for prop,value in [('Version',version),('Package','pplayer'),('Architecture','amd64')]:
+for prop,value in [('Version',deb_version),('Package','pplayer'),('Architecture','amd64')]:
     assert subprocess.check_output(['dpkg-deb','--field',file,prop],text=True).strip()==value
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['dpkg-deb','-x',file,tmp],check=True)
     package=Path(tmp)/'opt/PPlayer'
-    assert (package/'PPlayer').stat().st_mode & 0o111
+    # 解包者通常是文件所有者，必须检查其他用户的权限位，不能仅依赖 os.access。
+    for item in Path(tmp).rglob('*'):
+        if item.is_symlink():
+            continue
+        required=0o005 if item.is_dir() else 0o004
+        assert item.stat().st_mode & required == required, item
+    assert (package/'PPlayer').stat().st_mode & 0o001
+    desktop=Path(tmp)/'usr/share/applications/pplayer.desktop'
+    assert 'Exec=/opt/PPlayer/PPlayer' in desktop.read_text().splitlines()
+    assert (Path(tmp)/'usr/share/icons/hicolor/512x512/apps/pplayer.png').is_file()
+    subprocess.run(['desktop-file-validate',desktop],check=True)
     assert (package/'PPlayer').read_bytes()[:4]==b'\x7fELF'
     assert not (package/'resources/app/smoke.cjs').exists()
     check_web(lambda path:(package/'resources/app'/path).read_bytes())
