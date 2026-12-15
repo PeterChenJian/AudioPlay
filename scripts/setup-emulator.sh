@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# scripts/setup-emulator.sh v1.0.1 | author: Peter | copyright (c) 2026 Peter
+# scripts/setup-emulator.sh v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-14T14:52:46+08:00
-# desc: 一键准备 JDK/Gradle/SDK/AVD 并出包；统一 AudioPlay 命名。
+# updated: 2026-12-15T16:10:04+08:00
+# desc: 为 PPlayer 初始化测试设备，按版本源的应用标识启动安装包。
 # 一键：JDK17 -> Gradle 8.7 -> Android SDK -> AVD -> 启模拟器 -> 构建并安装 APK。
 # 幂等，可反复执行。工具链默认落在 $HOME/tools，不污染系统包。
 set -uo pipefail
 
 SDK_ROOT="${SDK_ROOT:-$HOME/android-sdk}"
 TOOLS_ROOT="${TOOLS_ROOT:-$HOME/tools}"
-AVD_NAME="${AVD_NAME:-audioplay_api34}"
+AVD_NAME="${AVD_NAME:-pplayer_api34}"
 API_LEVEL="${API_LEVEL:-34}"
 DEVICE_PROFILE="${DEVICE_PROFILE:-pixel_6}"
 GRADLE_VERSION="${GRADLE_VERSION:-8.7}"
@@ -135,7 +135,8 @@ for _ in $(seq 1 120); do
 done
 echo "设备: $(adb devices | sed -n '2p')"
 adb install -r "$APK" || fail "安装失败"
-adb shell monkey -p com.example.audioplay -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+APP_ID="$(sed -n 's/^app\.applicationId=//p' "$PROJECT_DIR/version.properties")"
+adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 echo
 echo "完成。模拟器窗口应显示「声音播放器」。截图核对："
-echo "  adb exec-out screencap -p > /tmp/audioplay.png"
+echo "  adb exec-out screencap -p > /tmp/pplayer.png"

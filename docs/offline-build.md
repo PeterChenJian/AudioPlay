@@ -1,7 +1,7 @@
-<!-- docs/offline-build.md v1.7.0 | author: Peter | copyright (c) 2026 Peter
+<!-- docs/offline-build.md v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T15:43:26+08:00
-     desc: 说明纯听安装包路径和沿用的签名身份，防止改名影响覆盖安装。 -->
+     updated: 2026-12-15T16:12:21+08:00
+     desc: 记录 PPlayer 包名、生产签名查询及独立安装规则。 -->
 
 # 离线构建链路（不依赖 Gradle）
 
@@ -23,7 +23,7 @@
 
 ## 生产签名与查询
 
-PPlayer（纯听）沿用 AudioPlay 的 Android 包名和生产签名。下方密钥库路径、密钥环名称和别名保留原值，以支持原用户覆盖升级。
+PPlayer 的应用标识为 `net.tech30.pplayer`。包名与签名均匹配才可覆盖安装。版本清单会记录本次构建的应用标识和证书指纹。
 
 在已解锁的桌面登录会话中，从项目根目录执行以下命令。系统需要 Python 的 PyGObject 与 libsecret 绑定。
 
@@ -42,14 +42,13 @@ mise exec -- ./scripts/verify-apk.sh
 
 | 查询项 | 保存位置或用途 |
 |---|---|
-| 加密密钥库 | `~/.local/share/AudioPlay/signing/production-v2.p12`，PKCS12，权限 0600 |
-| 密钥别名 | `audioplay` |
-| 口令 | 系统“密码和密钥”应用的“登录”密钥环，搜索 `AudioPlay Production v2`。密钥库和私钥使用同一口令 |
-| libsecret 标识 | schema 为 `com.example.audioplay.Signing`，identity 为 `audioplay-production-v2` |
+| 加密密钥库 | `~/.local/share/PPlayer/signing/production.p12`，PKCS12，权限 0600 |
+| 密钥别名 | `pplayer` |
+| 口令 | 系统“密码和密钥”应用的“登录”密钥环，搜索 `PPlayer Production`。密钥库和私钥使用同一口令 |
+| libsecret 标识 | schema 为 `net.tech30.pplayer.Signing`，identity 为 `pplayer-production` |
 | 公开证书 SHA-256 | `docs/release-cert.sha256`。发布前会校验签名，发布后可与构建清单的 `certSha256` 比对 |
-| 旧密钥库 | `keystore/audioplay-release.jks`，保留原件，仅用于历史版本 |
 
-新证书从 2026 年 12 月 15 日的首个生产构建开始使用。旧证书版或调试版不能直接覆盖安装新证书版。先保留需要的本地数据，卸载会清除应用私有数据。
+该证书专用于 PPlayer 独立包。旧包可以并存，但应用私有数据不会自动迁移。同包名的调试版和生产版签名不同，无法直接覆盖。卸载前请先保留需要的资料。
 
 ### 备份与换机
 

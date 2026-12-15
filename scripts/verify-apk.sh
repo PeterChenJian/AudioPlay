@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/verify-apk.sh v1.7.0 | author: Peter | copyright (c) 2026 Peter
+# scripts/verify-apk.sh v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-15T15:02:21+08:00
-# desc: 验收纯听安装包的品牌名称、桌面组件声明和播控实现。
+# updated: 2026-12-15T16:12:21+08:00
+# desc: 按版本源核验新包名、PPlayer 内核与桌面播放组件。
 # 产物验收：签名 / 清单 / dex 完整性 / 资源引用闭合。全部只读，不改动任何文件。
 set -uo pipefail
 
@@ -62,7 +62,7 @@ if grep -qE "Landroidx/|Lcom/google/android/material" "$DEXDUMP_OUT"; then
 else
   ok "零 AndroidX 引用"
 fi
-for c in MainActivity VinylView AudioPlay Library Queue AudioIndex TrackAdapter PlaybackService PlaybackWidget OnlinePanel Ting55 databinding/ActivityMainBinding; do
+for c in MainActivity VinylView PPlayer RepeatMode Library Queue AudioIndex TrackAdapter PlaybackService PlaybackWidget OnlinePanel Ting55 databinding/ActivityMainBinding; do
   grep -Fq "L${APP_ID//./\/}/$c;" "$DEXDUMP_OUT" && ok "含 $c" || bad "缺 $c"
 done
 
@@ -89,6 +89,8 @@ if [ ! -f "$META" ]; then
 elif [ ! -f "$BUILDINFO" ]; then
   bad "构件旁缺少 BUILD_INFO.txt（构建未落清单）"
 else
+  grep -Fxq "applicationId=$APP_ID" "$BUILDINFO" && ok "构建清单与版本源包名一致" || bad "构建清单包名缺失或错误"
+  grep -Fxq "name=$APP_NAME" "$BUILDINFO" && ok "构建清单与版本源名称一致" || bad "构建清单应用名称错误"
   src_ver="$(sed -n 's|^app.version=||p' "$META" | head -1)"
   list_ver="$(sed -n 's|^version=||p' "$BUILDINFO" | head -1)"
   apk_ver="$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)"

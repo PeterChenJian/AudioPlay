@@ -1,9 +1,9 @@
-// CacheQueueDialog.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// CacheQueueDialog.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T17:34:00+08:00
-// updated: 2026-12-15T13:55:08+08:00
-// desc: 在缓存任务列表中仅重试用户点选的单章。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 在缓存任务列表中仅重试用户点选的单章，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.Activity
 import android.app.AlertDialog

@@ -1,9 +1,9 @@
-// PlayerStage.kt v1.5.0 | author: Peter | copyright (c) 2026 Peter
+// PlayerStage.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T09:37:00+08:00
-// updated: 2026-12-15T09:45:47+08:00
-// desc: 左右拖动切换唱盘与分段频谱，按当前播放会话绘制频段和倒影。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 左右拖动切换唱盘与分段频谱，按当前播放会话绘制频段和倒影，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.animation.ValueAnimator
 import android.content.Context

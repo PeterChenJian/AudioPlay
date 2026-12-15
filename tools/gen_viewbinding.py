@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# tools/gen_viewbinding.py v1.0.1 | author: Peter | copyright (c) 2026 Peter
+# tools/gen_viewbinding.py v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-14T14:52:46+08:00
-# desc: 离线生成 ViewBinding 等价类（无 AGP 时的替代）；统一 AudioPlay 命名。
+# updated: 2026-12-15T16:10:04+08:00
+# desc: 按传入的 PPlayer 命名空间生成离线 ViewBinding 类。
 """为离线构建路径生成 ViewBinding 等价类。
 
 AGP 的 viewBinding 由 Gradle 插件生成，脱离 Gradle 时需要自己产出同名类，
-否则 `com.example.audioplay.databinding.ActivityMainBinding` 无法解析。
+否则 `net.tech30.pplayer.databinding.ActivityMainBinding` 无法解析。
 
 规则（与 AGP 一致的部分）：
   - 零依赖模式：不 implements androidx.viewbinding.ViewBinding、不加 @NonNull，

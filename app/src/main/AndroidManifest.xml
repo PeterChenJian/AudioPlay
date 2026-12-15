@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/AndroidManifest.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/AndroidManifest.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T15:02:21+08:00
-     desc: 注册纯听桌面播放组件，沿用非导出的媒体播放服务。 -->
+     updated: 2026-12-15T16:10:04+08:00
+     desc: 以 PPlayer 主题注册入口、播放服务和桌面组件。 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -23,7 +23,7 @@
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AudioPlay">
+        android:theme="@style/Theme.PPlayer">
 
         <activity
             android:name=".MainActivity"

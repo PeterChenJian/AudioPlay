@@ -1,9 +1,9 @@
-// AppLanguage.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// AppLanguage.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T13:55:08+08:00
-// updated: 2026-12-15T13:59:46+08:00
-// desc: 统一系统和应用语言选择，在保留原始曲目数据的同时本地化演示内容。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 统一系统和应用语言选择，在保留原始曲目数据的同时本地化演示内容，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.Activity
 import android.app.AlertDialog

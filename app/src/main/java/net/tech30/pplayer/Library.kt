@@ -1,9 +1,9 @@
-// Library.kt v1.2.0 | author: Peter | copyright (c) 2026 Peter
+// Library.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-14T16:32:24+08:00
-// desc: 持久化播放列表和本地或在线来源的稳定标识。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 持久化播放列表和本地或在线来源的稳定标识，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.content.Context
 import android.net.Uri

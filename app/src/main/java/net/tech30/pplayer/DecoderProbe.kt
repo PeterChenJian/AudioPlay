@@ -1,9 +1,9 @@
-// DecoderProbe.kt v1.1.0 | author: Peter | copyright (c) 2026 Peter
+// DecoderProbe.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T14:30:00+08:00
-// updated: 2026-12-14T15:38:00+08:00
-// desc: 检查音频容器、已知加密封装和 Android 轨道加密标记，供导入时过滤。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 检查音频容器、已知加密封装和 Android 轨道加密标记，供导入时过滤，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.content.ContentResolver
 import android.content.Context

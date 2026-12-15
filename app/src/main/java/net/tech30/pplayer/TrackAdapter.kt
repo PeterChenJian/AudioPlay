@@ -1,9 +1,9 @@
-// TrackAdapter.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// TrackAdapter.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T13:59:46+08:00
-// desc: 渲染曲目和缓存状态，并根据应用语言显示内置曲名。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 渲染曲目和缓存状态，并根据应用语言显示内置曲名，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.content.Context
 import android.view.LayoutInflater

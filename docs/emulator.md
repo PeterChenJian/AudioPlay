@@ -1,7 +1,7 @@
-<!-- docs/emulator.md v1.7.0 | author: Peter | copyright (c) 2026 Peter
+<!-- docs/emulator.md v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T15:43:26+08:00
-     desc: 更新模拟器安装与验收说明，保留用于升级的应用标识。 -->
+     updated: 2026-12-15T16:10:04+08:00
+     desc: 更新 PPlayer 模拟器命名和新包名的启动命令。 -->
 
 # 在模拟器里看到这个 APK
 
@@ -72,13 +72,13 @@ Gradle 8.7 到 `~/tools`，只用到系统里已有的 curl / unzip / tar。
 export ANDROID_HOME=$HOME/android-sdk
 sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
   "emulator" "system-images;android-34;google_apis;x86_64"
-avdmanager create avd -n audioplay_api34 \
+avdmanager create avd -n pplayer_api34 \
   -k "system-images;android-34;google_apis;x86_64" -d pixel_6
-emulator -avd audioplay_api34 &
+emulator -avd pplayer_api34 &
 adb wait-for-device
 # 有 ui dimension，产物带风味名：
 adb install -r app/build/outputs/apk/material/debug/app-material-debug.apk
-adb shell am start -n com.example.audioplay/.MainActivity
+adb shell am start -n net.tech30.pplayer/.MainActivity
 ```
 
 ## 没有 KVM 时的替代方案

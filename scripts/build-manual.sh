@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/build-manual.sh v1.5.1 | author: Peter | copyright (c) 2026 Peter
+# scripts/build-manual.sh v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-15T10:17:16+08:00
-# desc: 默认通过登录密钥环签署生产包，核对公开证书后按版本归档。
+# updated: 2026-12-15T16:10:04+08:00
+# desc: 从版本源生成清单、包目录、绑定类及构建记录，统一 PPlayer 身份。
 # 不依赖 Gradle daemon 的离线构建路径：aapt2 + kotlinc(embeddable) + d8 + apksigner。
 # 用途：受限环境（禁止本地套接字，Gradle daemon 起不来）时仍能产出可安装 APK。
 set -euo pipefail
@@ -31,6 +31,9 @@ META_FILE="$PROJECT_DIR/version.properties"
 [ -f "$META_FILE" ] || { echo "缺少版本源: $META_FILE"; exit 1; }
 meta_get() { sed -n "s|^$1=||p" "$META_FILE" | head -1; }
 APP_NAME="$(meta_get app.name)"
+APP_ID="$(meta_get app.applicationId)"
+[[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || { echo "无效的 app.applicationId"; exit 1; }
+PACKAGE_PATH="${APP_ID//./\/}"
 APP_VERSION="$(meta_get app.version)"
 APP_VERSION_CODE="$(meta_get app.versionCode)"
 APP_AUTHOR="$(meta_get app.author)"
@@ -65,9 +68,9 @@ info "2/7 aapt2 compile 资源（main + framework 风味主题）"
 "$BT/aapt2" compile --dir "$PROJECT_DIR/app/src/framework/res" -o "$WORK/compiled/flavor-res.zip"
 
 info "3/7 准备 manifest（注入 package，等价 AGP 的 namespace）"
-sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.audioplay">|' \
+sed "s|<manifest |<manifest package=\"$APP_ID\" |" \
   "$PROJECT_DIR/app/src/main/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
-grep -q 'package="com.example.audioplay"' "$WORK/AndroidManifest.xml" || { echo "manifest package 注入失败"; exit 1; }
+grep -Fq "package=\"$APP_ID\"" "$WORK/AndroidManifest.xml" || { echo "manifest package 注入失败"; exit 1; }
 
 # debuggable 标志：release 包必须关掉，否则系统按可调试点亮状态栏钥匙、且允许被调试附加。
 if [ "$BUILD_TYPE" = "release" ]; then
@@ -88,12 +91,13 @@ mkdir -p "$WORK/gen"
   "$WORK/compiled/flavor-res.zip"
 
 info "3c/7 生成 BuildConfig（运行时可查的版本元数据）"
-mkdir -p "$WORK/gen/com/example/audioplay"
-cat > "$WORK/gen/com/example/audioplay/BuildConfig.java" <<JAVAF
-package com.example.audioplay;
+mkdir -p "$WORK/gen/$PACKAGE_PATH"
+cat > "$WORK/gen/$PACKAGE_PATH/BuildConfig.java" <<JAVAF
+package $APP_ID;
 
 /** 构建期注入的版本元数据来源见仓库根 version.properties。 */
 public final class BuildConfig {
+    public static final String APPLICATION_ID = "$APP_ID";
     public static final String VERSION_NAME = "$APP_VERSION";
     public static final int VERSION_CODE = $APP_VERSION_CODE;
     public static final String APP_AUTHOR = "$APP_AUTHOR";
@@ -110,15 +114,15 @@ KOTLIN_JAR="$(find "$GRADLE_CACHE" -name 'kotlin-compiler-embeddable-1.9.24.jar'
 [ -n "$KOTLIN_JAR" ] || { echo "缺少 kotlin-compiler-embeddable"; exit 1; }
 
 python3 "$PROJECT_DIR/tools/gen_viewbinding.py" \
-  --res "$PROJECT_DIR/app/src/main/res" --out "$WORK/gen" --namespace com.example.audioplay
+  --res "$PROJECT_DIR/app/src/main/res" --out "$WORK/gen" --namespace "$APP_ID"
 
-RJAVA="$WORK/gen/com/example/audioplay/R.java"
+RJAVA="$WORK/gen/$PACKAGE_PATH/R.java"
 [ -f "$RJAVA" ] || { echo "R.java 未生成，检查 aapt2 link"; exit 1; }
 
 # 编译顺序存在环：Binding(Java) 引用 VinylView(Kotlin)，源码又引用 Binding。
 # 拆成三步解开：R -> VinylView -> 其余 Binding，最后一次性编 Kotlin 源码。
 javac -nowarn --release 17 \
-  -classpath "$PLATFORM" -d "$WORK/classes" "$RJAVA" "$WORK/gen/com/example/audioplay/BuildConfig.java"
+  -classpath "$PLATFORM" -d "$WORK/classes" "$RJAVA" "$WORK/gen/$PACKAGE_PATH/BuildConfig.java"
 
 kotlin_cp="$KOTLIN_JAR"
 for pat in kotlin-stdlib-1.9.24.jar kotlin-reflect-1.9.24.jar kotlin-script-runtime-1.9.24.jar \
@@ -132,10 +136,10 @@ DEP_CP="$PLATFORM:$WORK/classes:$(IFS=:; echo "${dep_jars[*]}")"
 # VinylView 只依赖 android.* 与 R，不依赖 Binding，可以最先编
 java -Xmx1g -cp "$kotlin_cp" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
   -no-stdlib -nowarn -jdk-home "$JDK" -classpath "$DEP_CP" \
-  -d "$WORK/classes" "$PROJECT_DIR/app/src/main/java/com/example/audioplay/VinylView.kt"
+  -d "$WORK/classes" "$PROJECT_DIR/app/src/main/java/$PACKAGE_PATH/VinylView.kt"
 
 javac -nowarn --release 17 -classpath "$DEP_CP" -d "$WORK/classes" \
-  "$WORK/gen/com/example/audioplay/databinding/ActivityMainBinding.java"
+  "$WORK/gen/$PACKAGE_PATH/databinding/ActivityMainBinding.java"
 
 # 编译器自身需要 stdlib / reflect / script-runtime 在 -cp 上
 kotlin_cp="$KOTLIN_JAR"
@@ -172,7 +176,7 @@ case "$BUILD_TYPE" in
     KS="${ANDROID_KEYSTORE_PATH:-}"
     KS_PASS="env:ANDROID_KEYSTORE_PASSWORD"
     KEY_PASS="env:ANDROID_KEY_PASSWORD"
-    KS_ALIAS="${ANDROID_KEYSTORE_ALIAS:-audioplay}"
+    KS_ALIAS="${ANDROID_KEYSTORE_ALIAS:-pplayer}"
     if [ -n "$KS" ]; then
       [ -f "$KS" ] || { echo "keystore 不存在: $KS"; exit 1; }
       export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-${ANDROID_KEYSTORE_PASSWORD:?缺少生产签名口令}}"
@@ -213,6 +217,7 @@ fi
 BUILDINFO="$OUT/${APP_NAME}-${BUILD_TYPE}-${APP_VERSION}-BUILD_INFO.txt"
 cat > "$BUILDINFO" <<INFO
 name=$APP_NAME
+applicationId=$APP_ID
 buildType=$BUILD_TYPE
 version=$APP_VERSION
 versionCode=$APP_VERSION_CODE
@@ -230,6 +235,7 @@ INFO
 cat > "$OUT/${APP_NAME}-${BUILD_TYPE}-${APP_VERSION}-build-info.json" <<JSON
 {
   "name": "$APP_NAME",
+  "applicationId": "$APP_ID",
   "buildType": "$BUILD_TYPE",
   "version": "$APP_VERSION",
   "versionCode": $APP_VERSION_CODE,

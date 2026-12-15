@@ -1,9 +1,9 @@
-// AudioPlay.kt v1.5.0 | author: Peter | copyright (c) 2026 Peter
+// PPlayer.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T09:45:47+08:00
-// desc: 提供音频会话号并在异步跳转期间保留目标进度。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 封装 MediaPlayer 和音频会话，按 PPlayer 品牌命名播放内核及线程。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -20,7 +20,7 @@ import android.os.PowerManager
  * 音频并解码头信息，主线程点「上一首/下一首」时会卡到系统弹「等待/关闭」。
  * 现在解码在 MediaPlayer 内部线程完成，就绪后回调 [onReady]。
  */
-class AudioPlay(private val context: Context) {
+class PPlayer(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
@@ -92,6 +92,7 @@ class AudioPlay(private val context: Context) {
     /**
      * 后台打开 HTTP 音频，源准备完成前不暴露给页面控制。
      * @param uri 已解析的 HTTPS 媒体地址
+     * @return Unit，网络错误通过就绪回调报告，无额外异常
      */
     fun prepareStream(uri: Uri) {
         val token = ++generation
@@ -113,7 +114,7 @@ class AudioPlay(private val context: Context) {
                     }
                 }
             }
-        }, "AudioPlay stream source").start()
+        }, "PPlayer stream source").start()
     }
 
     /**

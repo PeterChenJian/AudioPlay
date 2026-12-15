@@ -1,9 +1,9 @@
-// MainActivity.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T15:43:26+08:00
-// desc: 关于页注明 PPlayer 的全称 Pure Player，并支持添加桌面组件。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 从新命名空间加载播放器界面、绑定类和桌面组件。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -26,7 +26,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import com.example.audioplay.databinding.ActivityMainBinding
+import net.tech30.pplayer.databinding.ActivityMainBinding
 
 class MainActivity : Activity() {
 

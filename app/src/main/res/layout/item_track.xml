@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/item_track.xml v1.4.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/item_track.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-14T17:37:15+08:00
-     desc: 为在线章节右侧预留缓存操作和圆形进度区，复用至缓存列表。 -->
+     updated: 2026-12-15T16:10:04+08:00
+     desc: 从 PPlayer 包加载章节下载进度视图。 -->
 
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -66,7 +66,7 @@
             android:textColor="@color/accent"
             android:textSize="13sp" />
 
-        <com.example.audioplay.CacheProgressView
+        <net.tech30.pplayer.CacheProgressView
             android:id="@+id/trackCacheProgress"
             android:layout_width="36dp"
             android:layout_height="36dp"

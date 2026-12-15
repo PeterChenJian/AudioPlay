@@ -1,9 +1,9 @@
-// PlaybackService.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T15:03:55+08:00
-// desc: 让桌面和通知共用播放服务，冷启动恢复队列并向组件同步进度。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 由 PPlayer 统一接管播放，桌面及通知动作跟随应用标识生成。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -26,7 +26,7 @@ import java.util.concurrent.Future
 class PlaybackService : Service() {
     class LocalBinder(val service: PlaybackService) : Binder()
 
-    lateinit var player: AudioPlay
+    lateinit var player: PPlayer
         private set
     var queue = Queue(emptyList())
         private set
@@ -91,7 +91,7 @@ class PlaybackService : Service() {
     /** 初始化会话，异步准备成功后恢复进度再按需播放。返回 Unit，无异常。 */
     override fun onCreate() {
         super.onCreate()
-        player = AudioPlay(this)
+        player = PPlayer(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW),
@@ -442,8 +442,8 @@ class PlaybackService : Service() {
     internal companion object {
         const val CHANNEL_ID = "audio_playback"
         const val NOTIFICATION_ID = 101
-        const val ACTION_TOGGLE = "com.example.audioplay.TOGGLE"
-        const val ACTION_PREVIOUS = "com.example.audioplay.PREVIOUS"
-        const val ACTION_NEXT = "com.example.audioplay.NEXT"
+        const val ACTION_TOGGLE = "${BuildConfig.APPLICATION_ID}.TOGGLE"
+        const val ACTION_PREVIOUS = "${BuildConfig.APPLICATION_ID}.PREVIOUS"
+        const val ACTION_NEXT = "${BuildConfig.APPLICATION_ID}.NEXT"
     }
 }

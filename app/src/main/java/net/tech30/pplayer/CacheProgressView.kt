@@ -1,9 +1,9 @@
-// CacheProgressView.kt v1.4.2 | author: Peter | copyright (c) 2026 Peter
+// CacheProgressView.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T17:35:00+08:00
-// updated: 2026-12-14T21:29:26+08:00
-// desc: 绘制单章圆形进度，恢复 1.4.0 的下载动画显示。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 绘制单章圆形进度，恢复 1.4.0 的下载动画显示，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.content.Context
 import android.graphics.Canvas

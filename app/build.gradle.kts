@@ -1,7 +1,7 @@
-// app/build.gradle.kts v1.7.0 | author: Peter | copyright (c) 2026 Peter
+// app/build.gradle.kts v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T14:30+08:00
-// updated: 2026-12-15T15:02:21+08:00
-// desc: 保留原包名、签名配置和构建风味，使纯听可以覆盖升级。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 从版本源读取独立应用标识，并使用 PPlayer 生产密钥别名。
 
 import java.util.Properties
 
@@ -45,7 +45,7 @@ android {
             if (ks != null && file(ks).exists()) {
                 storeFile = file(ks)
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEYSTORE_ALIAS") ?: "audioplay"
+                keyAlias = System.getenv("ANDROID_KEYSTORE_ALIAS") ?: "pplayer"
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }

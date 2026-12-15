@@ -1,8 +1,8 @@
-# tools/render_preview.py v1.0.1 | author: Peter | copyright (c) 2026 Peter
+# tools/render_preview.py v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T21:40+08:00
-# updated: 2026-12-14T14:52:46+08:00
-# desc: 无设备时渲染黑胶盘面/界面预览图，用于肉眼核对圆心与唱针位置；统一 AudioPlay 命名。
-"""渲染 AudioPlay 界面预览（非真机截图）。
+# updated: 2026-12-15T16:10:04+08:00
+# desc: 以 PPlayer 名称生成非设备界面预览图。
+"""渲染 PPlayer 界面预览（非真机截图）。
 
 两种视图：
   --view stage   上半黑胶唱盘 + 下半控制栏（对应 activity_main.xml）

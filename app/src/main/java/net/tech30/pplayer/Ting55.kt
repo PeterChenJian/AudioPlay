@@ -1,9 +1,9 @@
-// Ting55.kt v1.4.2 | author: Peter | copyright (c) 2026 Peter
+// Ting55.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-14T21:29:26+08:00
-// desc: 读取恋听网的公开内容，恢复 1.4.0 的请求流程与限流处理。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 读取恋听网的公开内容，恢复 1.4.0 的请求流程与限流处理，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.net.Uri
 import android.text.Html

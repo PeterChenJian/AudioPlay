@@ -1,9 +1,9 @@
-// StoryAccess.kt v1.6.0 | author: Peter | copyright (c) 2026 Peter
+// StoryAccess.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T13:55:08+08:00
-// updated: 2026-12-15T13:55:08+08:00
-// desc: 管理在线故事的明确同意，条款更新或关闭后需要重新确认。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 管理在线故事的明确同意，条款更新或关闭后需要重新确认，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.Activity
 import android.app.AlertDialog

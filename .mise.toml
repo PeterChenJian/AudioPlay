@@ -1,7 +1,7 @@
-# AudioPlay v1.1.0 | author: Peter | copyright (c) 2026 Peter
+# PPlayer v1.8.0 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-14T13:30+08:00
-# updated: 2026-12-14T15:38:00+08:00
-# desc: 固定项目工具链并登记版本化构建和验收任务。
+# updated: 2026-12-15T16:10:04+08:00
+# desc: 为 PPlayer 固定运行时并提供离线构建与验收任务。
 [tools]
 node = "26.15.0"
 java = "temurin-17"

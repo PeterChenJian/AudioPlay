@@ -1,9 +1,9 @@
-<!-- AGENTS.md v1.0.1 | author: Peter | copyright (c) 2026 Peter
+<!-- AGENTS.md v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-14T13:28+08:00
-     updated: 2026-12-14T14:52:46+08:00
-     desc: 项目级约定：mise 环境、版本单一来源用法、文件头格式、构建与验收命令；统一 AudioPlay 命名。 -->
+     updated: 2026-12-15T16:12:21+08:00
+     desc: 记录 PPlayer 的版本源、版本目录和构建验收约定。 -->
 
-# AudioPlay 项目约定
+# PPlayer 项目约定
 
 本文件细化全局共识（`~/.codex/AGENTS.md`），冲突时以就近文件为准。
 
@@ -27,9 +27,9 @@ eval "$(mise activate bash)" # 激活（或每条命令前加 mise exec --）
 
 ```bash
 vim version.properties        # 只改这里
-./scripts/sync-version.sh     # -> gradle.properties 注入段 + 21 个文件头的时间戳/版本号
+./scripts/sync-version.sh     # -> gradle.properties 注入段 + 受影响文件头的时间戳/版本号
 ./scripts/build-manual.sh     # -> APK + BUILD_INFO.txt + build-info.json
-./scripts/verify-apk.sh       # -> 25 项验收，含「三处一致」检查
+./scripts/verify-apk.sh       # -> 安装包验收，含「三处一致」检查
 ```
 
 禁止在 `app/build.gradle.kts`、`strings.xml`、弹窗文案里再抄一份版本号或作者。
@@ -52,8 +52,8 @@ vim version.properties        # 只改这里
 ## 构建与验收
 
 - 出包：`./scripts/build-manual.sh`（零 AndroidX 离线链路，约 30s）
-- 产物：`app/build-manual/AudioPlay-debug-1.0.1.apk`（该目录已 gitignore）
-- 验收：`./scripts/verify-apk.sh` → 期望 `PASS=25 FAIL=0`
-- 安装：`adb install -r app/build-manual/AudioPlay-debug-1.0.1.apk`；adb 在 `/home/peter/android-sdk/platform-tools`
+- 产物：`app/build-manual/<version>/PPlayer-debug-<version>.apk`（该目录已 gitignore）
+- 验收：`./scripts/verify-apk.sh` → 期望 `FAIL=0`
+- 安装时使用 `adb install -r` 并传入实际 APK 路径，adb 位于 Android SDK 的 `platform-tools` 目录。
 
 UI 结论一律以真机/模拟器截图为准（`adb exec-out screencap -p`），`uiautomator dump` 在软渲染下会返回滞后帧。

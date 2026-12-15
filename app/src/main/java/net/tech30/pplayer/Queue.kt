@@ -1,9 +1,9 @@
-// Queue.kt v1.0.1 | author: Peter | copyright (c) 2026 Peter
+// Queue.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-14T14:52:46+08:00
-// desc: 当前播放队列快照与前后跳转；与 Library 解耦，编辑列表不影响在播快照；统一 AudioPlay 命名。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 当前播放队列快照与前后跳转；与 Library 解耦，编辑列表不影响在播快照，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 /**
  * 播放队列：持有当前列表的曲目快照，负责 index 前进 / 后退。

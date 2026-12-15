@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/activity_main.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/activity_main.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T13:55:08+08:00
-     desc: 播放列表提供返回、应用语言和在线有声故事开关。 -->
+     updated: 2026-12-15T16:10:04+08:00
+     desc: 在 PPlayer 命名空间加载唱片及频谱切换视图。 -->
 
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -15,17 +15,17 @@
     android:orientation="vertical">
 
     <!-- 上半部分：黑胶唱盘 -->
-    <com.example.audioplay.PlayerStage
+    <net.tech30.pplayer.PlayerStage
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:padding="20dp">
 
-        <com.example.audioplay.VinylView
+        <net.tech30.pplayer.VinylView
             android:id="@+id/vinylView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-    </com.example.audioplay.PlayerStage>
+    </net.tech30.pplayer.PlayerStage>
 
     <!-- 下半部分：播放控制 Bar -->
     <LinearLayout

@@ -1,9 +1,9 @@
-// PlaybackWidget.kt v1.7.0 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T15:43:26+08:00
-// desc: 让桌面组件按应用语言显示 PPlayer 曲名、播控和播放进度。
+// updated: 2026-12-15T16:10:04+08:00
+// desc: 让桌面组件按应用语言显示 PPlayer 曲名、播控和播放进度，迁入 PPlayer 包。
 
-package com.example.audioplay
+package net.tech30.pplayer
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
