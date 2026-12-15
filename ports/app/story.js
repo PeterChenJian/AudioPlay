@@ -1,7 +1,7 @@
-// ports/app/story.js v1.9.6 | author: Peter | copyright (c) 2026 Peter
+// ports/app/story.js v1.9.7 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T23:03:55+08:00
-// desc: 移除在线书籍时释放临时播放副本，保留用户手动缓存。
+// updated: 2026-12-16T00:08:10+08:00
+// desc: 推荐首页补充同页最新作品，分类和排行仅核验对应列表的原始书目。
 
 let browse = { kind: 'queue' },
   epoch = 0,
@@ -11,13 +11,13 @@ let browse = { kind: 'queue' },
 const page = (path, free) => host.call('page', { path, free })
 /** Translate a public error. @param {Error} e Failure. @returns {string} Message. @throws None. */
 const storyError = (e) => t(String(e).match(/online_[a-z_]+/)?.[0] || 'online_unavailable')
-/** Read plain labels and public links without loading third-party documents. @param {string} html Response. @returns {Array} Links. @throws None. */
+/** Read plain labels and public links without loading third-party documents. @param {string} html Response. @returns {Array} Links with chapter eligibility flags. @throws None. */
 function links(html) {
   return Array.from(html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi), (m) => {
     const attrs = properties(m[1]),
       box = el('textarea')
     box.innerHTML = (attrs.title || m[2].replace(/<[^>]*>/g, '')).replaceAll('<', '&lt;')
-    return { href: (attrs.href || '').replace(/^https:\/\/ting55\.com\//, '/'), title: box.value.trim() }
+    return { free: /(?:^|\s)f(?:\s|$)/.test(attrs.class || ''), href: (attrs.href || '').replace(/^https:\/\/ting55\.com\//, '/'), title: box.value.trim() }
   })
 }
 /** Parse quoted attributes. @param {string} s Tag contents. @returns {object} Attribute values. @throws None. */
@@ -25,6 +25,35 @@ const properties = (s) =>
   Object.fromEntries(
     Array.from(s.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g), (m) => [m[1].toLowerCase(), m[3]]),
   )
+const freeDecisions = new Map()
+let nextFreeCheck = 0
+/**
+ * Check the book-wide payment threshold without requesting audio or trusting a preview.
+ * @param {object} entry Catalogue book.
+ * @param {number} serial Navigation generation.
+ * @returns {Promise<boolean>} True only for a matching free title.
+ * @throws Error on transport or source access failure.
+ */
+async function freeBook(entry, serial) {
+  const prior = freeDecisions.get(entry.book)
+  if (prior && performance.now() - prior.time < 300000) return prior.free
+  const pause = nextFreeCheck - performance.now()
+  if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause))
+  if (serial !== epoch || !db.consent) return false
+  nextFreeCheck = performance.now() + 1000
+  const body = await page(entry.path + '-1')
+  if (serial !== epoch || !db.consent) return false
+  const meta = Object.create(null)
+  for (const match of body.matchAll(/<meta\b([^>]*)>/gi)) {
+    const field = properties(match[1])
+    meta[field.name] = field.content
+  }
+  if (meta._b !== entry.book || meta._cp !== '1' || !meta._p) return false
+  const free = meta._p === '0'
+  freeDecisions.set(entry.book, { free, time: performance.now() })
+  if (freeDecisions.size > 256) freeDecisions.delete(freeDecisions.keys().next().value)
+  return free
+}
 /**
  * Resolve a free chapter, stopping between requests if playback has been cancelled.
  * @param {object} track Selected chapter.
@@ -60,12 +89,13 @@ async function resolveStory(track, request = null) {
   u.protocol = 'https:'
   return u.href
 }
-/** Load a single page or table of contents. @param {object} next Navigation state. @returns {Promise<void>} Renders results. @throws None, failures appear inline. */
+/** Load a free-only catalogue or validate every entry in a chapter list. @param {object} next Navigation state. @returns {Promise<void>} Renders results. @throws None, failures appear inline. */
 async function visit(next) {
   const serial = ++epoch
   browse = next
   $('rows').scrollTop = 0
   if (['queue', 'cache'].includes(next.kind) || !db.consent) return renderList()
+  next.items = []
   next.loading = true
   next.error = ''
   renderList()
@@ -73,7 +103,16 @@ async function visit(next) {
     const path = next.path + (next.num > 1 ? '/page/' + next.num : '')
     const body = await page(path)
     if (!db.consent || serial !== epoch) return
-    const items = links(body.split(/<div\s+class=["']right\b/)[0])
+    let main = body.split(/<(?:div|aside)\s+class=["']right\b/i)[0]
+    if (next.kind === 'book') {
+      main = main.match(/<div\s+class=["']plist["'][^>]*>([\s\S]*?)<\/div\s*>/i)?.[1]
+      if (!main) throw Error('online_changed')
+    }
+    const items = links(main)
+    if (path === '/tuijian') {
+      const latest = body.slice(main.length).match(/<h3>\s*最新有声小说\s*<\/h3>\s*<ol>([\s\S]*?)<\/ol>/i)
+      if (latest) items.unshift(...links(latest[1]).slice(0, 3))
+    }
     const entries = new Map()
     next.more = false
     for (const a of items) {
@@ -81,6 +120,10 @@ async function visit(next) {
       if (next.kind === 'book') {
         const m = a.href.match(/^\/book\/(\d+)-([1-9]\d*)$/)
         if (!m || m[1] !== next.book) continue
+        if (!a.free) {
+          freeDecisions.delete(next.book)
+          throw Error('online_restricted')
+        }
         const chapter = m[1] + '-' + m[2]
         entries.set(chapter, {
           chapter,
@@ -95,9 +138,21 @@ async function visit(next) {
           entries.set(m[1], { book: m[1], path: a.href, title: a.title })
       }
     }
-    next.items = [...entries.values()]
+    if (next.kind === 'catalog') {
+      next.partial = true
+      for (const book of entries.values()) {
+        const free = await freeBook(book, serial)
+        if (serial !== epoch || !db.consent) return
+        if (free) {
+          next.items.push(book)
+          renderList()
+        }
+      }
+      next.partial = false
+    } else next.items = [...entries.values()]
     if (next.kind === 'book') next.items.sort((a, b) => a.number - b.number)
   } catch (e) {
+    next.partial = false
     next.error = storyError(e)
   } finally {
     next.loading = false
@@ -160,6 +215,7 @@ async function consent() {
   db.consent = enable
   browse = { kind: 'queue' }
   if (!enable) {
+    freeDecisions.clear()
     if (db.list.startsWith('book:')) switchList(currentList().id)
     await cancelJob(false)
   }
@@ -239,6 +295,7 @@ function storyView() {
       button(
         t('back'),
         () => {
+          if (b.parent.partial) return visit({ ...b.parent })
           ++epoch
           browse = b.parent
           renderList()
@@ -246,8 +303,11 @@ function storyView() {
         'back',
       ),
     )
-  if (b.loading) return rows.append(el('p', '', t('online_loading')))
-  if (b.error)
+  if (b.loading && !b.items?.length) return rows.append(el('p', '', t('online_loading')))
+  if (b.loading) foot.append(el('span', '', t('online_loading')))
+  if (b.error && b.items?.length)
+    foot.append(el('span', '', b.error), button(t('online_retry'), () => visit(b)))
+  if (b.error && !b.items?.length)
     return rows.append(
       el('p', '', b.error),
       button(t('online_retry'), () => visit(b)),

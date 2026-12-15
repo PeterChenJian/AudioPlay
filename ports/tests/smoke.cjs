@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.6 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.7 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T23:05:04+08:00
-// desc: 用带长度的音频响应验证临时文件复用、自然结束、同书替换和手动缓存隔离。
+// updated: 2026-12-16T00:08:10+08:00
+// desc: 验证推荐补充书目同样需要免费标记，分类、排行及搜索不混入侧栏。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -178,15 +178,24 @@ module.exports = async function smoke(win, mini, app, native) {
     )
     await run('editing=false;renderList()')
     const oldFetch = global.fetch
-    let holdChapter = true, releaseChapter, resolutions = 0
+    let holdChapter = false, releaseChapter, resolutions = 0
     global.fetch = async (url, options) => {
       if (url.includes('xmcdn.com'))
         return new Response(await fs.readFile(path.join(__dirname, 'track_three.wav')), {
           headers: { 'content-type': 'audio/wav', 'content-length': String((await fs.stat(path.join(__dirname, 'track_three.wav'))).size) },
         })
-      if (url.endsWith('/tuijian')) return new Response('<a href="/book/42">Fixture</a>')
+      if (/\/(?:tuijian|category\/1|paihang\/1|search\/test)$/.test(url))
+        return new Response('<a href="/book/99">Trial</a><a href="/book/42">Fixture</a><a href="/book/42">Duplicate</a><a href="/book/98">Unknown</a><a href="/book/97">Mismatch</a><aside class="right clear"><a href="/book/96">Sidebar</a><h3>最新有声小说</h3><ol><li><a href="/book/44">Latest</a></li><li><a href="/book/99">Paid</a></li></ol></aside>')
+      if (url.endsWith('/category/3')) return new Response('<a href="/book/42">Fixture</a><a href="/book/95">Denied</a><a href="/book/94">Skipped</a>')
+      if (url.endsWith('/book/95-1')) return new Response('', {status:403})
+      if (url.endsWith('/book/94-1')) throw Error('unexpected request after denial')
+      if (url.endsWith('/category/2')) return new Response('<a href="/book/99">Trial</a><a href="/category/2/page/2">Next</a>')
+      if (url.endsWith('/book/44-1')) return new Response('<meta name="_b" content="44"><meta name="_cp" content="1"><meta name="_p" content="0">')
+      if (url.endsWith('/book/99-1')) return new Response('<meta name="_b" content="99"><meta name="_cp" content="1"><meta name="_p" content="11">')
+      if (url.endsWith('/book/98-1')) return new Response('<meta name="_b" content="98"><meta name="_cp" content="1">')
+      if (url.endsWith('/book/99')) return new Response('<div class="plist"><a class="f" href="/book/99-1">One</a><a href="/book/99-2">Two</a></div>')
       if (url.endsWith('/book/42'))
-        return new Response('<a href="/book/42-1">One</a><a href="/book/42-2">Two</a>')
+        return new Response('<div class="plist"><a class="f" href="/book/42-1">One</a><a class="f" href="/book/42-2">Two</a></div>')
       if (url.endsWith('/nlinka')) {
         resolutions++
         return new Response(JSON.stringify({ url: 'https://audio.xmcdn.com/chapter.wav' }))
@@ -206,7 +215,20 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("document.querySelector('#content input').click();document.querySelector('footer .accent').click()")
     await wait(access + ".getAttribute('aria-checked')==='true'")
     await snap('access-on')
-    await run("visit({kind:'catalog',path:'/tuijian',num:1})")
+    await run("visit({kind:'catalog',path:'/category/2',num:1})")
+    assert.equal(await run('browse.items.length===0 && browse.more && !browse.error'), true)
+    await run("visit({kind:'book',path:'/book/99',book:'99'})")
+    assert.equal(await run("browse.error===t('online_restricted')"), true)
+    for (const path of ['/category/1', '/paihang/1', '/search/test', '/tuijian']) {
+      await run("visit({kind:'catalog',path:'" + path + "',num:1})")
+      assert.deepEqual(await run('browse.items.map(x=>x.book)'), path === '/tuijian' ? ['44', '42'] : ['42'])
+    }
+    assert.equal(resolutions, 0)
+    await snap('free-catalog')
+    await run("visit({kind:'catalog',path:'/category/3',num:1})")
+    assert.equal(await run("browse.error===t('online_forbidden') && browse.items.length===1 && browse.items[0].book==='42'"), true)
+    console.log('PASS free-only recommendation, category, TOP, search, partial paywall and pagination')
+    holdChapter = true
     assert.equal(await run('browse.items[0].title'), 'Fixture')
     await run("visit({...browse.items[0],kind:'book'})")
     assert.equal(await run('join(browse.items)'), 2)

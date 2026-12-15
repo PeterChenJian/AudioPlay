@@ -1,7 +1,7 @@
-// OnlinePanel.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// OnlinePanel.kt v1.9.7 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-15T22:53:39+08:00
-// desc: 为每本已加入的书籍提供直接从保存章节续播的独立按钮。
+// updated: 2026-12-16T00:03:25+08:00
+// desc: 分批展示已核实的免费作品，切页时丢弃未完成的目录结果。
 
 package net.tech30.pplayer
 
@@ -42,6 +42,7 @@ class OnlinePanel(
     private var filter = Filter()
     private var page = 1
     private var catalog: Ting55.Catalog? = null
+    private var preview: Ting55.Catalog? = null
     private var categories: List<Ting55.Category>? = null
     private var screen = Screen.CATALOG
     private var chapters = emptyList<OnlineEpisode>()
@@ -84,6 +85,7 @@ class OnlinePanel(
         }
     }
 
+    /** 初始化目录和队列事件，允许立即打开核验通过的作品。无参数、返回值或额外异常。 */
     init {
         orientation = VERTICAL
         setPadding(dp(16), 0, dp(16), dp(8))
@@ -126,7 +128,7 @@ class OnlinePanel(
         addView(list, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         list.setOnItemClickListener { _, _, position, _ ->
             when (screen) {
-                Screen.CATALOG -> catalog?.books?.getOrNull(position)?.let { loadChapters(it) }
+                Screen.CATALOG -> (catalog ?: preview)?.books?.getOrNull(position)?.let { loadChapters(it) }
                 Screen.CHAPTERS -> updateChapterActions()
                 Screen.QUEUE -> Unit
                 Screen.BOOK_QUEUE -> if (!chapterAdapter.isEditMode) {
@@ -268,17 +270,33 @@ class OnlinePanel(
      * 载入指定书目页。
      * @param selected 分类或搜索参数
      * @param number 请求的页码
+     * @return Unit，网络异常由 fetch 显示
      */
     private fun loadCatalog(selected: Filter, number: Int) {
         filter = selected
         page = number
         catalog = null
+        preview = null
         showCatalog()
+        val expected = generation + 1
         fetch({ loadCatalog(selected, number) }, {
-            Ting55.catalog(selected.category, selected.ranked, selected.query, number)
+            Ting55.catalog(selected.category, selected.ranked, selected.query, number) { partial ->
+                activity.runOnUiThread {
+                    if (expected != generation || activity.isDestroyed) return@runOnUiThread
+                    preview = partial
+                    val first = list.firstVisiblePosition
+                    val offset = list.getChildAt(0)?.top ?: 0
+                    setRows(partial.books.map { it.title })
+                    list.setSelectionFromTop(first, offset)
+                }
+            }
         }) { result ->
+            val first = list.firstVisiblePosition
+            val offset = list.getChildAt(0)?.top ?: 0
+            preview = null
             catalog = result
             showCatalog()
+            list.setSelectionFromTop(first, offset)
         }
     }
 
@@ -631,9 +649,10 @@ class OnlinePanel(
         }
     }
 
-    /** 作废已提交和尚未完成的界面请求。 */
+    /** 作废后台请求与未完成书目。@return Unit，无异常。 */
     private fun cancelRequest() {
         generation++
+        preview = null
         request?.cancel(true)
         request = null
         retry = null

@@ -1,7 +1,7 @@
-// Ting55.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// Ting55.kt v1.9.7 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 读取恋听网的公开内容，恢复 1.4.0 的请求流程与限流处理，迁入 PPlayer 包。
+// updated: 2026-12-16T00:08:10+08:00
+// desc: 首屏补充同页最新作品，按收费起点逐本筛除付费及试听书。
 
 package net.tech30.pplayer
 
@@ -51,7 +51,49 @@ object Ting55 {
     private val categoryPath = Regex("""/category/(\d+)""")
     private val bookPath = Regex("""/book/(\d+)""")
     private val episodePath = Regex("""/book/(\d+)-(\d+)""")
-    private val sidebar = Regex("""<div\s+class=["']right(?:\s|["'])""", RegexOption.IGNORE_CASE)
+    private val sidebar = Regex("""<(?:div|aside)\s+class=["']right(?:\s|["'])""", RegexOption.IGNORE_CASE)
+
+    private val playlist = Regex("""<div\s+class=["']plist["'][^>]*>(.*?)</div\s*>""", anchors.options)
+    private var nextCheck = 0L
+    private val decisions = linkedMapOf<Int, Pair<Long, Boolean>>()
+
+    /**
+     * 读取章节页元数据。收费起点对整本书生效，试听首章也可能有非零起点。
+     * @param path 同站章节路径
+     * @return 按名称索引的元数据
+     * @throws IOException 网络失败或站点限制访问
+     */
+    private fun metadata(path: String) = metaTags.findAll(request(path)).mapNotNull { tag ->
+        val fields = attrs(tag.groupValues[1])
+        val name = fields["name"] ?: return@mapNotNull null
+        name to fields["content"].orEmpty()
+    }.toMap()
+
+    /**
+     * 仅认可书号、章号均匹配且收费起点明确为零的作品，短时记忆判定结果。
+     * @param id 书号
+     * @return 可确认为免费时返回 true
+     * @throws IOException 站点限制或连接失败
+     * @throws InterruptedException 等待核验时取消了浏览
+     */
+    @Synchronized private fun freeBook(id: Int): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(decisions) {
+            decisions[id]?.let { if (now - it.first < 300_000) return it.second }
+        }
+        val wait = nextCheck - now
+        if (wait > 0) Thread.sleep(wait)
+        nextCheck = android.os.SystemClock.elapsedRealtime() + 1000
+        val fields = metadata("/book/$id-1")
+        if (fields["_b"] != id.toString() || fields["_cp"] != "1") return false
+        val payment = fields["_p"] ?: return false
+        val free = payment == "0"
+        synchronized(decisions) {
+            decisions[id] = now to free
+            if (decisions.size > 256) decisions.remove(decisions.keys.first())
+        }
+        return free
+    }
 
     /**
      * 读取首页导航中的分类。
@@ -69,14 +111,17 @@ object Ting55 {
     }
 
     /**
-     * 按指定入口加载一页作品。
+     * 按指定入口加载一页作品，推荐首页先核验同页最新榜前三名，再按来源顺序逐本核对收费起点。
      * @param category 分类，搜索和推荐时为 null
      * @param ranked 分类是否按人气排行
      * @param query 书名、作者或播音员查询词
      * @param page 从 1 开始的页码
-     * @return 去重后的作品与下一页标记
+     * @param preview 已通过核验的部分书目回调，在后台线程调用
+     * @return 去重后的免费作品与下一页标记
+     * @throws IOException 目录读取失败、被限流或核验全部失败
+     * @throws InterruptedException 当前页面被取消
      */
-    fun catalog(category: Category?, ranked: Boolean, query: String, page: Int): Catalog {
+    fun catalog(category: Category?, ranked: Boolean, query: String, page: Int, preview: (Catalog) -> Unit): Catalog {
         val section = when {
             query.isNotBlank() -> "/search/${Uri.encode(query)}"
             category != null -> "/${if (ranked) "paihang" else "category"}/${category.id}"
@@ -86,9 +131,14 @@ object Ting55 {
         val html = request(path)
         val main = html.take(sidebar.find(html)?.range?.first ?: html.length)
         val books = linkedMapOf<Int, Book>()
+        // 站点精选可能整页都是试听书，仅在推荐首页补入同页最新榜前三名。
+        val latest = if (section == "/tuijian" && page == 1) {
+            Regex("""<h3>\s*最新有声小说\s*</h3>\s*<ol>(.*?)</ol>""", anchors.options)
+                .find(html, main.length)?.groupValues?.get(1).orEmpty()
+        } else ""
         var hasNext = false
         val nextPath = Uri.decode("$section/page/${page + 1}")
-        for (link in anchors.findAll(main)) {
+        for (link in anchors.findAll(latest).take(3) + anchors.findAll(main)) {
             val properties = attrs(link.groupValues[1])
             val href = linkPath(properties["href"]) ?: continue
             if (Uri.decode(href) == nextPath) hasNext = true
@@ -97,21 +147,36 @@ object Ting55 {
             if (title.isNotBlank() && id !in books) books[id] = Book(id, title)
         }
         if (books.isEmpty() && query.isBlank()) throw SiteException(R.string.online_changed)
-        return Catalog(books.values.toList(), hasNext)
+        val accepted = mutableListOf<Book>()
+        for (book in books.values) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            if (freeBook(book.id)) {
+                accepted.add(book)
+                preview(Catalog(accepted.toList(), hasNext))
+            }
+        }
+        return Catalog(accepted, hasNext)
     }
 
     /**
      * 从作品页读取章节编号。
      * @param book 目标作品
-     * @return 按章节编号排列的播放标识
+     * @return 按章节编号排列的免费播放标识
+     * @throws IOException 请求失败、目录异常或存在非免费章节
      */
     fun episodes(book: Book): List<OnlineEpisode> {
-        val result = anchors.findAll(request("/book/${book.id}")).mapNotNull { link ->
+        val body = playlist.find(request("/book/${book.id}"))?.groupValues?.get(1)
+            ?: throw SiteException(R.string.online_changed)
+        val result = anchors.findAll(body).mapNotNull { link ->
             val path = linkPath(attrs(link.groupValues[1])["href"]) ?: return@mapNotNull null
             val match = episodePath.matchEntire(path) ?: return@mapNotNull null
             val number = match.groupValues[2].toIntOrNull() ?: return@mapNotNull null
-            if (match.groupValues[1].toIntOrNull() == book.id && number > 0)
-                OnlineEpisode(book.id, number, book.title) else null
+            if (match.groupValues[1].toIntOrNull() != book.id || number <= 0) return@mapNotNull null
+            if ("f" !in attrs(link.groupValues[1])["class"].orEmpty().split(Regex("""\s+"""))) {
+                synchronized(decisions) { decisions.remove(book.id) }
+                throw SiteException(R.string.online_restricted)
+            }
+            OnlineEpisode(book.id, number, book.title)
         }.distinct().sortedBy { it.number }.toList()
         return result.ifEmpty { throw SiteException(R.string.online_changed) }
     }
@@ -120,15 +185,12 @@ object Ting55 {
      * 按站点公开播放流程解析当前章节的 HTTPS 音频地址。
      * @param episode 章节标识
      * @return 供 MediaPlayer 使用的流地址
-     * @throws SiteException 章节不可公开播放或站点响应无法识别时
+     * @throws IOException 网络失败、章节不可公开播放或站点响应无法识别时
+     * @throws org.json.JSONException 播放响应不是有效的 JSON
      */
     fun resolve(episode: OnlineEpisode): Uri {
         val path = "/book/${episode.bookId}-${episode.number}"
-        val meta = metaTags.findAll(request(path)).mapNotNull { tag ->
-            val properties = attrs(tag.groupValues[1])
-            val name = properties["name"] ?: return@mapNotNull null
-            name to properties["content"].orEmpty()
-        }.toMap()
+        val meta = metadata(path)
         if (meta["_b"] != episode.bookId.toString() || meta["_cp"] != episode.number.toString()) {
             throw SiteException(R.string.online_changed)
         }
