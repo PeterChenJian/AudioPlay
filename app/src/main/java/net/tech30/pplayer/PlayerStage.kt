@@ -1,7 +1,7 @@
-// PlayerStage.kt v1.8.2 | author: Peter | copyright (c) 2026 Peter
+// PlayerStage.kt v1.8.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T09:37:00+08:00
-// updated: 2026-12-15T16:45:23+08:00
-// desc: 绘制唱盘和频谱，恢复原有 18 列宽度并保留半高亮块。
+// updated: 2026-12-15T16:46:52+08:00
+// desc: 绘制唱盘和频谱，暂停时按各列原高度线性回落。
 
 package net.tech30.pplayer
 
@@ -37,7 +37,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     private val idle = intArrayOf(16, 12, 11, 8, 12, 12, 8, 7, 6, 9, 10, 11, 6, 6, 9, 11, 12, 7)
     private val levels = FloatArray(idle.size)
     private val peaks = FloatArray(levels.size)
-    private var lastFallMs = 0L
+    private var fallStartMs: Long? = null
 
     /** 根据所选页面更新辅助功能提示。返回 Unit，无异常。 */
     private fun describePage() {
@@ -101,7 +101,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     }
 
     /**
-     * 播放时绑定可见频谱的音频会话，停止时开始回落，恢复时清除旧峰值。
+     * 播放时绑定可见频谱的音频会话，停止时记录线性回落的起点，恢复时清除旧峰值。
      * @param playing 是否需要动态频谱
      * @param id 已获授权的会话号，零表示不采样
      * @return Unit，无异常，效果器不可用时内部降级
@@ -113,11 +113,11 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
             levels.fill(0f)
             peaks.fill(0f)
         }
-        if (!playing) lastFallMs = SystemClock.uptimeMillis()
         running = playing
         session = next
         runCatching { effect?.release() }
         effect = null
+        fallStartMs = if (playing) null else SystemClock.uptimeMillis()
         if (next != 0) {
             try {
                 effect = Visualizer(next)
@@ -159,7 +159,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     }
 
     /**
-     * 以原柱宽和半高方块绘制频谱与倒影，最高频段使用黄色，暂停时亮块与峰值同步归零。
+     * 以原柱宽和半高方块绘制频谱与倒影，最高频段使用黄色，暂停时亮块与峰值在半秒内线性归零。
      * @param canvas 频谱页画布
      * @return Unit，无异常，采样失败时使用示意波形
      */
@@ -167,10 +167,10 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
         val live = running && runCatching { effect?.getFft(fft) == Visualizer.SUCCESS }.getOrDefault(false)
         val now = SystemClock.uptimeMillis()
         val time = now * .004
-        // 按实际经过时间回落，最高柱在 240 毫秒内归零。
-        val fall = if (running) 0f else (now - lastFallMs) * 21f / 240f
-        lastFallMs = now
-        var falling = false
+        // 暂停期间保留原始高度，每帧只按经过时间缩放，避免矮柱提前消失。
+        val scale = if (running) 1f else fallStartMs?.let {
+            (1f - (now - it) / 500f).coerceIn(0f, 1f)
+        } ?: 0f
         val w = min(width * .92f, height * 1.28f)
         val col = w / levels.size
         val row = w / 80f
@@ -190,14 +190,10 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
                     else idle[i] + (4 * sin(time + i * .8) + 2 * cos(time * 2 - i)).toFloat()
                 levels[i] = max(levels[i] - .65f, target.coerceIn(1f, 21f))
                 peaks[i] = max(levels[i], peaks[i] - .14f)
-            } else {
-                levels[i] = (levels[i] - fall).coerceAtLeast(0f)
-                peaks[i] = (peaks[i] - fall).coerceAtLeast(0f)
-                if (peaks[i] > 0f) falling = true
             }
             val treble = i == levels.lastIndex
-            val lit = (levels[i] * 2).roundToInt()
-            val peak = (peaks[i] * 2).roundToInt()
+            val lit = (levels[i] * 2 * scale).roundToInt()
+            val peak = (peaks[i] * 2 * scale).roundToInt()
             val left = (width - w) / 2 + i * col + col * .08f
             val right = left + col * .84f
             for (j in 0 until 44) {
@@ -216,6 +212,6 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
                 }
             }
         }
-        if (running) postInvalidateDelayed(33) else if (falling) postInvalidateOnAnimation()
+        if (running) postInvalidateDelayed(33) else if (scale > 0f) postInvalidateOnAnimation()
     }
 }
