@@ -1,7 +1,7 @@
 // MainActivity.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T21:13:08+08:00
-// desc: 在平板切换标签时保留侧栏并将授权开关显示在在线页。
+// updated: 2026-12-15T21:16:58+08:00
+// desc: 手机横屏时与 iPhone 一样并排展示唱盘和双排控制，避免唱片消失。
 
 package net.tech30.pplayer
 
@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.Gravity
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -116,9 +117,39 @@ class MainActivity : Activity() {
             sheetOpen = true
             binding.scrim.visibility = View.VISIBLE
             showTrackPage()
+        } else if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            arrangeLandscapePhone()
         }
         renderState()
         serviceBound = bindService(Intent(this, PlaybackService::class.java), playbackConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    /**
+     * 手机横屏时将唱盘与两排控制并排摆放，保留独立的全屏列表。
+     * @return Unit，复用已绑定控件，无额外异常。
+     */
+    private fun arrangeLandscapePhone() {
+        val deck = stage.parent as LinearLayout
+        val controls = binding.titleText.parent as LinearLayout
+        deck.orientation = LinearLayout.HORIZONTAL
+        deck.gravity = Gravity.CENTER_VERTICAL
+        val width = resources.configuration.screenWidthDp
+        val compact = width < 615 || resources.configuration.screenHeightDp < 350
+        val controlWidth = maxOf(width * 59 / 100, if (compact) 292 else 356).coerceAtMost(width - 100)
+        stage.layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+        stage.setPadding(dp(6),dp(6),dp(6),dp(24))
+        controls.layoutParams = LinearLayout.LayoutParams(dp(controlWidth), -2)
+        controls.setPadding(dp(12), dp(6), dp(12), dp(6))
+        val size = dp(if (compact) 48 else 58)
+        binding.playPauseButton.layoutParams = LinearLayout.LayoutParams(size, size)
+        val inset = (size - dp(28)) / 2
+        binding.playPauseButton.setPadding(inset, inset, inset, inset)
+        if (compact) {
+            for (button in listOf(binding.previousButton, binding.nextButton)) {
+                button.layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                button.setPadding(dp(10), dp(10), dp(10), dp(10))
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
