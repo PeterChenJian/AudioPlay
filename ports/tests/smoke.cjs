@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.1 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.2 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:15:26+08:00
-// desc: 通过真实开关验证预览条款、取消、勾选授权及关闭后的离线状态。
+// updated: 2026-12-15T20:27:21+08:00
+// desc: 验证弹窗、列表收放、窄屏导入和频谱边界，防止遮住播放器控件。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -75,7 +75,10 @@ module.exports = async function smoke(win, mini, app, native) {
     assert.equal(await run(access + ".getAttribute('aria-checked')"), 'false')
     await run("document.querySelector('.access-details button').click()")
     await wait("$('modal').open && !document.querySelector('#content input')")
-    await run("$('modal').close()")
+    await snap('terms-preview')
+    assert.equal(await run("document.querySelector('footer button').offsetWidth>=132 && document.querySelector('footer button').offsetHeight>=44"), true)
+    await run("document.querySelector('footer button').click()")
+    await wait("!$('modal').open && !db.consent")
     await run(access + '.click()')
     await wait("$('modal').open")
     await delay(150)
@@ -89,7 +92,24 @@ module.exports = async function smoke(win, mini, app, native) {
     assert.equal(await run("db.id==='demo_two' && db.eq && !playing && Math.abs(position-2)<.3"), true)
     await assert.rejects(native.page({ path: '/' }))
     assert.throws(() => native.source('https://example.org/sample.mp3'))
-    await run("panel('local');add(false)")
+    await run("panel('local')")
+    await snap('library')
+    await run("$('about').click()")
+    await wait("$('modal').open && $('content').textContent.includes(CONFIG.info.description)")
+    await snap('about')
+    await run("document.querySelector('footer button').click()")
+    await wait("!$('modal').open")
+    await run("$('queue').click()")
+    await wait("!$('library').offsetWidth && document.querySelector('.deck').offsetWidth===innerWidth")
+    assert.equal(await run("$('eq').getBoundingClientRect().bottom <= document.querySelector('.switch').getBoundingClientRect().top"), true)
+    await snap('collapsed')
+    await run("$('disc').click()")
+    await snap('collapsed-vinyl')
+    await run("$('disc').click()")
+    await run("$('queue').click()")
+    await wait("$('library').offsetWidth>0")
+    await run("document.querySelector('.library-actions button').click()")
+    await wait('db.lists[0].tracks.length===4')
     assert.equal(await run('db.lists[0].tracks.length'), 4)
     await run('add(false)')
     assert.equal(await run('db.lists[0].tracks.length'), 4)
@@ -102,6 +122,8 @@ module.exports = async function smoke(win, mini, app, native) {
     await run('window.toast.hidden=true')
     win.setSize(400, 820)
     await delay(400)
+    await run("$('queue').click()")
+    await wait("$('library').offsetWidth>0")
     await snap('phone-list')
     await run("document.body.classList.remove('panel')")
     await delay(400)

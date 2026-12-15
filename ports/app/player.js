@@ -1,7 +1,7 @@
-// ports/app/player.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 让各端使用一致的控制、续播、黑胶切换和线性回落频谱。
+// updated: 2026-12-15T20:27:21+08:00
+// desc: 同步不同窗口宽度下的侧栏开合状态，并在关于弹窗显示应用描述。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one']
@@ -249,7 +249,7 @@ function step(delta, auto = false) {
   n = (n + tracks.length) % tracks.length
   load(db.list, tracks[n].id, true)
 }
-/** Dispatch a single media command. @param {string} key Action. @returns {void} @throws None. */
+/** Dispatch playback actions or toggle the desktop sidebar without rebuilding it. @param {string} key Action. @returns {void} @throws None. */
 function command(key) {
   if (key === 'toggle') {
     if (!current()) return panel('local')
@@ -265,7 +265,10 @@ function command(key) {
     db.repeat = (db.repeat + 1) % 3
     save()
     refresh()
-  } else if (key === 'queue') panel(db.list === 'online' ? 'stories' : 'local')
+  } else if (key === 'queue') {
+    if (matchMedia('(max-width: 780px)').matches) return panel(db.list === 'online' ? 'stories' : 'local')
+    document.body.classList.toggle('collapsed')
+  }
 }
 /** Apply native events to the still-current generation. @param {object} e Host event. @returns {void} @throws None. */
 function nativeEvent(e) {
@@ -291,7 +294,7 @@ function nativeEvent(e) {
   stateChanged(!!e.playing)
   progress()
 }
-/** Restore the player, language, media handlers and persisted queue. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
+/** Restore playback and bind sidebar visibility and build metadata to the UI. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
 async function boot() {
   host.listen(nativeEvent)
   await host.call('online', { enabled: db.consent })
@@ -309,6 +312,15 @@ async function boot() {
   $('local').onclick = () => panel('local')
   $('stories').onclick = () => panel('stories')
   $('panel').onclick = () => panel(tab)
+  const narrow = matchMedia('(max-width: 780px)')
+  /** Sync the list button with the visible panel. @returns {void} @throws None. */
+  const syncPanel = () => {
+    const classes = document.body.classList
+    $('queue').setAttribute('aria-expanded', String(narrow.matches ? classes.contains('panel') : !classes.contains('collapsed')))
+  }
+  narrow.addEventListener('change', syncPanel)
+  new MutationObserver(syncPanel).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  syncPanel()
   $('close').onclick = () => document.body.classList.remove('panel')
   $('lang').onchange = (e) => {
     db.lang = e.target.value
@@ -324,7 +336,7 @@ async function boot() {
         t('slogan'),
         '',
         t('about_author', info.author),
-        t('about_description'),
+        t('about_description', info.description),
         t('about_version', info.version),
         t('about_updated', info.updated.slice(0, 10)),
         t('about_copyright', info.copyright),

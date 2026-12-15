@@ -1,9 +1,14 @@
-// ports/app/icons.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/app/icons.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 为各端主界面与桌面迷你播放器提供相同的矢量播控符号。
+// updated: 2026-12-15T20:26:10+08:00
+// desc: 为列表、编辑、导入和排序提供可辨识的工具栏图标。
 
 const paths = {
+  playlist: 'M3 5H14 M3 10H12 M3 15H9 M19 16V6L22 5 M19 16a3 3 0 1 1-3-3H19',
+  edit: 'M4 20L5 15 16 4Q17.5 2.5 19 4L20 5Q21.5 6.5 20 8L9 19Z M14 6L18 10',
+  file: 'M14 3H6Q4 3 4 5V19Q4 21 6 21H18Q20 21 20 19V9L14 3V9H20 M9 15H15 M12 12V18',
+  folder: 'M2 7Q2 5 4 5H9L11 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z M2 10H22',
+  sort: 'M4 6H14 M4 11H11 M4 16H8 M18 5V20 M14 16L18 20 22 16',
   play: 'M7 4L20 12 7 20Z',
   pause: 'M6 4H10V20H6Z M14 4H18V20H14Z',
   previous: 'M5 5H8V19H5Z M19 5L9 12 19 19Z',

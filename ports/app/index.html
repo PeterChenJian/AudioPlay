@@ -1,7 +1,7 @@
-<!-- ports/app/index.html v1.9.0 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/app/index.html v1.9.2 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-15T19:20:51+08:00
-     desc: 提供跨平台播放器的唱盘、频谱、队列及条款确认界面。 -->
+     updated: 2026-12-15T20:26:10+08:00
+     desc: 关联底部列表按钮和可收起的侧栏。 -->
 <!doctype html>
 <html>
   <head>
@@ -50,10 +50,10 @@
           <button data-icon="play" data-label="play" id="toggle"></button>
           <button data-icon="forward" data-label="forward_five" id="forward"></button>
           <button data-icon="next" data-label="next" id="next"></button>
-          <button data-icon="list" data-label="playlist" id="queue"></button>
+          <button data-icon="list" data-label="playlist" id="queue" aria-controls="library" aria-expanded="true"></button>
         </div>
       </section>
-      <aside>
+      <aside id="library">
         <div class="tabs">
           <button id="local" data-t="playlist"></button
           ><button id="stories" data-t="online_stories"></button

@@ -1,7 +1,7 @@
-// ports/app/library.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 复用七种语言并保存本地多列表、排序和管理操作。
+// updated: 2026-12-15T20:27:21+08:00
+// desc: 分组列表和导入操作，打开列表时兼容桌面侧栏及窄屏面板。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
@@ -89,7 +89,7 @@ function select(entries, value, change) {
   e.onchange = () => change(e.value)
   return e
 }
-/** Show a confirmation, input or consent sheet. @param {string} title Heading. @param {string} text Body. @param {string} type Sheet type. @param {string} value Initial text. @returns {Promise<string|boolean>} User choice. @throws DOMException if another sheet is active. */
+/** Show a sheet and reset its scrollable body. @param {string} title Heading. @param {string} text Body. @param {string} type Sheet type. @param {string} value Initial text. @returns {Promise<string|boolean>} User choice. @throws DOMException if another sheet is active. */
 function ask(title, text = '', type = 'confirm', value = '') {
   const modal = $('modal'),
     content = $('content'),
@@ -105,6 +105,10 @@ function ask(title, text = '', type = 'confirm', value = '') {
       result = type === 'input' ? input.value.trim() : true
       if (result) modal.close()
     })
+    if (type === 'info' && locale() === 'zh') {
+      ok.textContent = ok.title = '知道了'
+      ok.setAttribute('aria-label', ok.title)
+    }
     ok.className = 'accent'
     if (type === 'input') {
       input.value = value
@@ -127,7 +131,7 @@ function ask(title, text = '', type = 'confirm', value = '') {
     footer.append(ok)
     modal.onclose = () => resolve(result)
     modal.showModal()
-    modal.scrollTop = 0
+    content.scrollTop = 0
   })
 }
 /** Get the localized display title. @param {object} x Track. @returns {string} Title. @throws None. */
@@ -183,13 +187,13 @@ function reconcile() {
     refresh()
   }
 }
-/** Render management and order controls for the selected local list. @returns {void} @throws None. */
+/** Group list management above import and sorting for the selected playlist. @returns {void} @throws None. */
 function localView() {
   const l = currentList(),
     tools = $('tools'),
     foot = $('foot')
-  const menu = el('div', 'bar'),
-    actions = el('div', 'bar')
+  const menu = el('div', 'library-menu'),
+    actions = el('div', editing ? 'library-actions editing' : 'library-actions')
   menu.append(
     select(
       db.lists.map((l) => [l.id, listName(l)]),
@@ -217,12 +221,20 @@ function localView() {
       },
       'add',
     ),
-    button(t('edit'), () => {
+    button(t(editing ? 'done' : 'edit'), () => {
       editing = !editing
       selected.clear()
       renderList()
     }),
   )
+  const [picker, create, edit] = menu.children
+  picker.setAttribute('aria-label', t('playlist'))
+  const listField = el('div', 'library-field')
+  listField.innerHTML = icon('playlist')
+  menu.prepend(listField)
+  listField.append(picker)
+  create.className = 'library-create'
+  edit.insertAdjacentHTML('afterbegin', icon(editing ? 'close' : 'edit'))
   tools.append(menu, actions)
   if (editing) {
     actions.append(
@@ -285,11 +297,16 @@ function localView() {
         renderList()
       },
     )
-    actions.append(
-      button(t('add_file'), () => add(false)),
-      button(t('add_folder'), () => add(true)),
-      sort,
-    )
+    const file = button(t('add_file'), () => add(false))
+    const folder = button(t('add_folder'), () => add(true))
+    file.insertAdjacentHTML('afterbegin', icon('file'))
+    folder.insertAdjacentHTML('afterbegin', icon('folder'))
+    const sortField = el('div', 'library-field')
+    sortField.innerHTML = icon('sort')
+    sort.setAttribute('aria-label', t('sort'))
+    sort.title = sort.selectedOptions[0]?.textContent || t('sort')
+    sortField.append(sort)
+    actions.append(file, folder, sortField)
     foot.append(el('span', '', t('tracks_count_format', l.tracks.length)))
   }
   if (!l.tracks.length) $('rows').append(el('p', '', t('empty_playlist')))
@@ -328,10 +345,11 @@ function renderList() {
   else storyView()
   $('rows').scrollTop = pos
 }
-/** Open a library section. @param {string} next Section key. @returns {void} @throws None. */
+/** Reveal a library section, including after desktop collapse. @param {string} next Section key. @returns {void} @throws None. */
 function panel(next) {
   tab = next
-  document.body.classList.add('panel')
+  document.body.classList.remove('collapsed')
+  document.body.classList.toggle('panel', matchMedia('(max-width: 780px)').matches)
   $('rows').scrollTop = 0
   renderList()
 }
