@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:55:46+08:00
-// desc: 按设备类型指定 iPhone 或 iPad 界面，避免旋转时误切换。
+// updated: 2026-12-15T22:19:28+08:00
+// desc: 将队列倍速应用于 AVPlayer，区分缓冲与暂停，精确恢复列表进度。
 
 import UIKit
 import WebKit
@@ -148,7 +148,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         let now = player.currentTime().seconds
         guard now.isFinite else { return }
         let active = player.timeControlStatus == .playing
-        emit(["gen": generation, "duration": length.isFinite ? length : 0, "position": now, "playing": active])
+        emit(["gen": generation, "duration": length.isFinite ? length : 0, "position": now, "playing": active, "wanted": player.timeControlStatus != .paused])
         if active && wantsSpectrum && UIApplication.shared.applicationState == .active, let bands = analysis?.bands(at: now) {
             emit(["gen": generation, "levels": bands])
         }
@@ -202,9 +202,10 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 DispatchQueue.main.async { self?.emit(["gen": current, "error": true]) }
             }
         }
+        player.defaultRate = (a["speed"] as? NSNumber)?.floatValue ?? 1
         player.replaceCurrentItem(with: item)
         let at = a["at"] as? Double ?? 0
-        if at > 0 { player.seek(to: CMTime(seconds: at, preferredTimescale: 600)) }
+        if at > 0 { player.seek(to: CMTime(seconds: at, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
         if a["autoplay"] as? Bool == true { begin() }
     }
 
@@ -224,6 +225,9 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 ready = true
                 if let queued { self.queued = nil; send(queued) }
             case "play": begin()
+            case "speed":
+                player.defaultRate = (a["speed"] as? NSNumber)?.floatValue ?? 1
+                if player.timeControlStatus != .paused { player.rate = player.defaultRate }
             case "stop":
                 generation = -1
                 coverTask?.cancel()

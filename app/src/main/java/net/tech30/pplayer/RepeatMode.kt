@@ -1,13 +1,14 @@
-// RepeatMode.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// RepeatMode.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 循环模式枚举（关闭/列表循环/单曲循环），迁入 PPlayer 包。
+// updated: 2026-12-15T22:14:37+08:00
+// desc: 为每个列表独立保存的循环模式增加随机选曲。
 
 package net.tech30.pplayer
 
-/** 循环模式：关 -> 列表循环 -> 单曲循环。 */
+/** 循环模式：关 -> 列表循环 -> 单曲循环 -> 随机。 */
 enum class RepeatMode {
     OFF,
     ALL,
     ONE,
+    SHUFFLE,
 }

@@ -1,7 +1,7 @@
-// OnlinePanel.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// OnlinePanel.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 共享在线队列读取逻辑，使桌面组件也能按许可恢复已选章节，迁入 PPlayer 包。
+// updated: 2026-12-15T22:22:24+08:00
+// desc: 书架按书籍切换播放记录，最后一章移除后通知服务删除记录。
 
 package net.tech30.pplayer
 
@@ -28,7 +28,8 @@ import org.json.JSONArray
 class OnlinePanel(
     private val activity: Activity,
     private val play: (List<Track>, Int) -> Boolean,
-    private val queueChanged: (List<Track>) -> Unit,
+    private val selectBook: (Int, List<Track>) -> Unit,
+    private val queueChanged: (List<Track>, Set<Int>) -> Unit,
 ) : LinearLayout(activity) {
     private enum class Screen { CATALOG, CHAPTERS, QUEUE, BOOK_QUEUE }
     private data class Filter(val category: Ting55.Category? = null, val ranked: Boolean = false, val query: String = "")
@@ -134,7 +135,11 @@ class OnlinePanel(
                 }
             }
         }
-        bookAdapter.onRowClick = { model -> showBookQueue(model.id.toInt()) }
+        bookAdapter.onRowClick = { model ->
+            val id = model.id.toInt()
+            selectBook(id, tracksForBook(id))
+            showBookQueue(id)
+        }
         bookAdapter.onMenuClick = ::showBookMenu
         chapterAdapter.onSelectionChanged = { renderQueueActions() }
         chapterAdapter.onCacheClick = { track -> startCache(track) }
@@ -555,13 +560,15 @@ class OnlinePanel(
     /**
      * 按批次写入本地队列文件，并同步正在播放的服务。
      * @param tracks 写入的在线曲目
+     * @return Unit，无额外异常
      */
     private fun saveQueue(tracks: List<Track>) {
+        val removed = queue.mapNotNull { it.online?.bookId }.toSet() - tracks.mapNotNull { it.online?.bookId }.toSet()
         queue = tracks
         val data = JSONArray()
         tracks.forEach { data.put(it.toJson()) }
         preferences.edit().putString("tracks", data.toString()).apply()
-        queueChanged(tracks)
+        queueChanged(tracks, removed)
     }
 
     /**

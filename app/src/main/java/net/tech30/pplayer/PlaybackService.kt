@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.8.5 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T17:18:06+08:00
-// desc: 保留续播检查点，取消组件不再需要的定时进度刷新。
+// updated: 2026-12-15T22:24:51+08:00
+// desc: 切换队列时分开保存曲目、播放意图、进度、模式与倍速，同时更新系统会话。
 
 package net.tech30.pplayer
 
@@ -61,30 +61,77 @@ class PlaybackService : Service() {
         }
     }
 
-    /** 保存稳定来源、时长及进度，清空队列时删除记录。返回 Unit，无异常。 */
+    var listId = ""
+        private set
+
+    /** 仅更新当前列表，即使音频还在解析也保留待跳转位置。@return Unit，无异常。 */
     fun saveProgress() {
-        val track = currentTrack
-        if (track == null) {
-            bookmark.edit().clear().apply()
-            return
-        }
-        bookmark.edit().putString("key", track.key)
-            .putInt("book", track.online?.bookId ?: 0)
-            .putInt("position", positionMs).putInt("duration", durationMs).apply()
+        if (listId.isEmpty()) return
+        val edit = bookmark.edit().putString("active", listId)
+        if (listId.startsWith("book:") && currentTrack != null) edit.putString("lastBook", listId)
+        val data = org.json.JSONObject().put("key", currentTrack?.key)
+            .put("position", positionMs).put("duration", durationMs)
+            .put("playing", playRequested).put("mode", repeatMode.name).put("speed", player.speed.toDouble())
+        edit.putString("record:$listId", data.toString()).remove("key").remove("book")
+            .remove("position").remove("duration").apply()
     }
 
-    /** 页面和桌面共用队列恢复，失效记录回退到本地首项。返回 Unit，无额外异常。 */
-    fun restore() {
+    /** 修改当前列表倍速并立即同步系统播控。@param value 播放倍率 @return Unit，无异常。 */
+    fun changeSpeed(value: Float) {
+        player.speed = value
+        publish()
+    }
+
+    /** 删除指定列表的历史。@param id 本地列表或书籍标识 @return Unit，无异常。 */
+    fun forget(id: String) {
+        val edit = bookmark.edit().remove("record:$id")
+        if (bookmark.getString("lastBook", null) == id) edit.remove("lastBook")
+        edit.apply()
+    }
+
+    /** 打开在线标签，优先使用上次的书籍。@param tracks 已授权章节 @return Unit，无异常。 */
+    fun openStories(tracks: List<Track>) {
+        if (!StoryAccess.enabled(this)) return
+        val last = bookmark.getString("lastBook", null)
+        val book = tracks.firstOrNull { "book:${it.online?.bookId}" == last }?.online?.bookId
+            ?: tracks.firstOrNull()?.online?.bookId ?: 0
+        select("book:$book", tracks.filter { it.online?.bookId == book })
+    }
+
+    /** 恢复最近队列，组件操作自行决定是否播放。@param resume 是否按历史播放 @return Unit，无异常。 */
+    fun restore(resume: Boolean = true) {
         val saved = PlaybackResume.read(this)
-        val track = saved.tracks.getOrNull(saved.index)
-        if (track == null) {
-            load(emptyList(), 0, false)
-            return
-        }
+        activate(saved, resume && saved.playing)
+    }
+
+    /**
+     * 在切换前保存旧队列，重复打开当前列表不打断音频。
+     * @param id 目标列表标识
+     * @param tracks 目标列表有序曲目
+     * @return Unit，无异常
+     */
+    fun select(id: String, tracks: List<Track>) {
+        if (id == listId || (id.startsWith("book:") && !StoryAccess.enabled(this))) return
+        saveProgress()
+        val saved = PlaybackResume.read(this, id, tracks)
+        activate(saved, saved.playing)
+    }
+
+    /** 恢复列表并释放上一音源。@param saved 列表快照 @param autoplay 播放意图 @return Unit，无异常。 */
+    private fun activate(saved: PlaybackResume, autoplay: Boolean) {
+        player.release()
+        listId = saved.list
+        repeatMode = saved.mode
+        player.speed = saved.speed
         queue = Queue(saved.tracks)
         pendingPosition = saved.position
         savedDuration = saved.duration
-        playTrack(track, autoplay = false, resume = true)
+        val track = saved.tracks.getOrNull(saved.index)
+        if (track == null) {
+            invalidateSource()
+            currentTrack = null
+            pausePlayback()
+        } else playTrack(track, autoplay, resume = true)
     }
 
     /** 初始化会话，异步准备成功后恢复进度再按需播放。返回 Unit，无异常。 */
@@ -151,7 +198,7 @@ class PlaybackService : Service() {
             // 桌面首次启动可能还没有队列，先履行前台服务的通知约定。
             startForeground(NOTIFICATION_ID, notification())
         }
-        if (action != null && currentTrack == null) restore()
+        if (action != null && currentTrack == null) restore(resume = false)
         when (action) {
             ACTION_TOGGLE -> toggle()
             ACTION_PREVIOUS -> previous()
@@ -169,21 +216,21 @@ class PlaybackService : Service() {
     }
 
     /**
-     * 切换到列表的指定位置。
-     * @param tracks 排好序的曲目
-     * @param startAt 起始索引
-     * @param autoplay 准备完成后是否播放
+     * 用户点播或移除当前曲目时重建队列。
+     * @param tracks 新队列
+     * @param startAt 目标位置
+     * @param autoplay 是否直接播放
+     * @return Unit，无异常
      */
     fun load(tracks: List<Track>, startAt: Int, autoplay: Boolean) {
-        queue = Queue(tracks)
-        if (queue.isEmpty) {
-            invalidateSource()
-            currentTrack = null
-            player.release()
-            pausePlayback()
-            return
-        }
-        queue.jumpTo(startAt.coerceIn(0, queue.size - 1))?.let { playTrack(it, autoplay) }
+        val id = tracks.firstOrNull()?.online?.let { "book:${it.bookId}" } ?: Library.get(this).currentId
+        if (id.startsWith("book:") && !StoryAccess.enabled(this)) return
+        if (id != listId) saveProgress()
+        val saved = PlaybackResume.read(this, id, tracks)
+        val index = startAt.coerceIn(0, tracks.lastIndex.coerceAtLeast(0))
+        val keep = autoplay && index == saved.index && id != listId
+        activate(saved.copy(index = index, position = if (keep) saved.position else 0,
+            duration = if (keep) saved.duration else 0), autoplay)
     }
 
     /**
@@ -283,6 +330,7 @@ class PlaybackService : Service() {
     /**
      * 播放下一首或根据循环设置处理自然结束。
      * @param automatic 是否由曲目自然结束触发
+     * @return Unit，无异常
      */
     fun advance(automatic: Boolean = false) {
         if (queue.isEmpty) return
@@ -292,7 +340,9 @@ class PlaybackService : Service() {
             publish()
             return
         }
-        val next = queue.next(repeat = repeatMode != RepeatMode.OFF)
+        val next = if (repeatMode == RepeatMode.SHUFFLE && queue.size > 1)
+            queue.jumpTo((queue.index + (1 until queue.size).random()) % queue.size)
+        else queue.next(repeat = repeatMode != RepeatMode.OFF)
         if (next != null) playTrack(next, autoplay = true)
         else {
             player.rewind()
@@ -382,7 +432,7 @@ class PlaybackService : Service() {
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                 PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
                 PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP)
-            .setState(state, positionMs.toLong(), if (player.isPlaying) 1f else 0f)
+            .setState(state, positionMs.toLong(), if (player.isPlaying) player.speed else 0f)
             .build())
         if (foreground) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         onChanged?.invoke(error)

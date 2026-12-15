@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:55:46+08:00
-// desc: 实测平板竖屏双栏和手机横竖屏两排播控及列表导航。
+// updated: 2026-12-15T22:25:47+08:00
+// desc: 用真实音频游标构造旧版存档，并验证多列表、跨书籍和重启续播。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -69,7 +69,25 @@ module.exports = async function smoke(win, mini, app, native) {
     assert.equal(await run('position'), 0)
     await run("command('next')")
     await wait("db.id==='demo_two' && playing")
-    await run("audio.pause();seek(2);progress(true);panel('stories')")
+    await run("seek(1);command('loop');$('status').click();db.lists.push({id:'copy',name:'Copy',tracks:[...demo]});renderList()")
+    /** Select a local list. @param {string} id List key. @returns {Promise<boolean>} Dispatch result. @throws Error on missing control. */
+    const pick = (id) => run(`document.querySelector('.library-menu select').value='${id}';document.querySelector('.library-menu select').dispatchEvent(new Event('change'))`)
+    await pick('copy')
+    await wait("ready && !playing && db.list==='copy' && db.id==='demo_one' && db.repeat===0 && db.speed===1")
+    await run("load('copy','demo_two',false)")
+    await wait('ready')
+    await run('seek(3)')
+    await pick('demo')
+    await wait("ready && playing && db.id==='demo_two' && position>=1 && db.repeat===1 && audio.playbackRate===1.25")
+    await pick('copy')
+    await wait("ready && !playing && db.id==='demo_two' && Math.abs(position-3)<.2 && db.speed===1")
+    await pick('demo')
+    await wait('ready && playing')
+    const playingReload = new Promise((resolve) => win.webContents.once('did-finish-load', resolve))
+    win.reload()
+    await playingReload
+    await wait("ready && playing && db.list==='demo' && db.id==='demo_two' && position>=1 && db.speed===1.25")
+    await run("command('toggle');seek(2);progress(true);panel('stories')")
     const access = "document.querySelector('.access-switch')"
     await snap('access-off')
     assert.equal(await run(access + ".getAttribute('aria-checked')"), 'false')
@@ -90,6 +108,14 @@ module.exports = async function smoke(win, mini, app, native) {
     await loaded
     await wait('ready && duration>0')
     assert.equal(await run("db.id==='demo_two' && db.eq && !playing && Math.abs(position-2)<.3"), true)
+    await pick('copy')
+    await wait("ready && !playing && Math.abs(position-3)<.2")
+    await pick('demo')
+    await wait("ready && !playing && Math.abs(position-2)<.3 && db.repeat===1 && db.speed===1.25")
+    await run("switchList('copy');switchList('demo');switchList('copy')")
+    await wait("ready && db.list==='copy' && !playing && Math.abs(position-3)<.2")
+    await run("db.lists.pop();db.view='demo';reconcile()")
+    await wait("ready && db.list==='demo' && !db.records.copy && Math.abs(position-2)<.3")
     await assert.rejects(native.page({ path: '/' }))
     assert.throws(() => native.source('https://example.org/sample.mp3'))
     await run("panel('local')")
@@ -169,8 +195,21 @@ module.exports = async function smoke(win, mini, app, native) {
     )
     await run('cacheOne(db.queue[0])')
     assert.deepEqual(await run("host.call('cached')"), ['42-1'])
-    await run("load('online',db.queue[0].id,true)")
+    await run("load('book:42',db.queue[0].id,true)")
     await wait('ready && playing && duration>0')
+    await run("seek(1);join([{book:'43',chapter:'43-1',title:'Second',number:1,id:'story:43-1'}]);visit({kind:'queue'})")
+    /** Select the book using the queue menu. @param {string} id Book key. @returns {Promise<boolean>} Dispatch result. @throws Error on missing control. */
+    const pickBook = (id) => run(`document.querySelector('#tools select').value='${id}';document.querySelector('#tools select').dispatchEvent(new Event('change'))`)
+    await pickBook('book:43')
+    await wait("!playing && db.id==='story:43-1' && position===0 && queueOf(db.list).length===1")
+    assert.equal(await run("document.querySelectorAll('#rows .row').length"), 1)
+    await pickBook('book:42')
+    await wait("ready && playing && position>=1 && queueOf(db.list).length===2")
+    await run("panel('local')")
+    await wait("ready && !playing && db.list==='demo'")
+    await run("panel('stories')")
+    await wait("ready && playing && db.list==='book:42' && position>=1")
+    await snap('book-resume')
     await run(access + '.click()')
     await wait("!playing && !db.consent && db.list==='demo'")
     await assert.rejects(native.page({ path: '/' }))
@@ -195,10 +234,22 @@ module.exports = async function smoke(win, mini, app, native) {
     await delay(350)
     await wait("!$('library').offsetWidth && $('queue').offsetWidth>0")
     await snap('handset-landscape')
+    await run("load('demo','demo_two',false,2)")
+    await wait("ready && Math.abs(audio.currentTime-2)<.2")
+    await run(`save = () => {
+      const legacy = { ...db }
+      delete legacy.records
+      delete legacy.speed
+      localStorage.setItem('player', JSON.stringify(legacy))
+    };save()`)
+    const legacyReload = new Promise((resolve) => win.webContents.once('did-finish-load', resolve))
+    win.reload()
+    await legacyReload
+    await wait("ready && !playing && db.records.demo.id==='demo_two' && Math.abs(position-2)<.3")
     console.log(
       'PASS local import, deduplication, offline catalogue fixtures, restricted chapter, manual cache, opt-out',
     )
-    console.log('PASS audio, EQ, widget, seeking, consent, playlist, restoration, mobile layout')
+    console.log('PASS audio, EQ, widget, seeking, consent, per-list and per-book resume, speed, deletion, reload, mobile layout')
     app.exit(0)
   } catch (error) {
     console.error(error)

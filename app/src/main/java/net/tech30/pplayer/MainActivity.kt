@@ -1,7 +1,7 @@
-// MainActivity.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T21:16:58+08:00
-// desc: 手机横屏时与 iPhone 一样并排展示唱盘和双排控制，避免唱片消失。
+// updated: 2026-12-15T22:24:51+08:00
+// desc: 从列表与书架切换时恢复播放，倍速控件联动当前媒体会话。
 
 package net.tech30.pplayer
 
@@ -80,6 +80,7 @@ class MainActivity : Activity() {
             service.onChanged = ::renderPlayback
             if (service.currentTrack == null) service.restore()
             else renderPlayback(null)
+            if (tablet != null && service.currentTrack?.online != null) showOnlinePage()
         }
 
         /** @param name 已断开的服务组件名 */
@@ -113,7 +114,7 @@ class MainActivity : Activity() {
                     binding.scrim.visibility = View.VISIBLE
                 }
             }
-            binding.localPlaylistTab.setOnClickListener { showTrackPage() }
+            binding.localPlaylistTab.setOnClickListener { selectLocal(); showTrackPage() }
             sheetOpen = true
             binding.scrim.visibility = View.VISIBLE
             showTrackPage()
@@ -192,9 +193,20 @@ class MainActivity : Activity() {
             service.repeatMode = when (repeatMode) {
                 RepeatMode.OFF -> RepeatMode.ALL
                 RepeatMode.ALL -> RepeatMode.ONE
-                RepeatMode.ONE -> RepeatMode.OFF
+                RepeatMode.ONE -> RepeatMode.SHUFFLE
+                RepeatMode.SHUFFLE -> RepeatMode.OFF
             }
+            service.saveProgress()
             renderState()
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23) binding.statusText.setOnClickListener {
+            val service = playback ?: return@setOnClickListener
+            val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+            AlertDialog.Builder(this).setSingleChoiceItems(speeds.map { "$it×" }.toTypedArray(),
+                speeds.indexOf(service.player.speed)) { dialog, index ->
+                service.changeSpeed(speeds[index])
+                dialog.dismiss()
+            }.show()
         }
         binding.playlistButton.setOnClickListener { openSheet() }
 
@@ -224,8 +236,8 @@ class MainActivity : Activity() {
         playback?.load(library.current.sortedTracks(), startAt, autoplay)
     }
 
-    /** @return 服务当前曲目的唯一键 */
-    private fun playingKey(): String? = playback?.currentTrack?.key
+    /** 仅高亮当前本地列表播放的条目。@return 曲目标识或空，无异常。 */
+    private fun playingKey(): String? = playback?.takeIf { it.listId == library.currentId }?.currentTrack?.key
 
     /**
      * 快退或快进到轨道范围内。
@@ -317,11 +329,13 @@ class MainActivity : Activity() {
     private fun renderStatus(positionMs: Int = playback?.positionMs ?: 0) {
         val duration = playback?.durationMs ?: 0
         lastRenderedPositionMs = positionMs
-        binding.statusText.text = if (tablet != null) getString(repeatModeLabel()) else getString(
+        val mode = getString(repeatModeLabel()) + if (android.os.Build.VERSION.SDK_INT >= 23)
+            " · ${playback?.player?.speed ?: 1f}×" else ""
+        binding.statusText.text = if (tablet != null) mode else getString(
             R.string.status_format,
             formatTime(positionMs),
             formatTime(duration),
-            getString(repeatModeLabel()),
+            mode,
         )
         // 进度条两端的时间：右侧显示剩余秒数（带负号），比总时长更能看出还剩多少
         binding.elapsedText.text = formatTime(positionMs)
@@ -391,10 +405,12 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** 获取当前列表的播放模式名称。@return 字符串资源，无异常。 */
     private fun repeatModeLabel(): Int = when (repeatMode) {
         RepeatMode.OFF -> R.string.repeat_off
         RepeatMode.ALL -> R.string.repeat_all
         RepeatMode.ONE -> R.string.repeat_one
+        RepeatMode.SHUFFLE -> R.string.repeat_shuffle
     }
 
     private fun formatTime(ms: Int): String {
@@ -419,19 +435,21 @@ class MainActivity : Activity() {
                 service.load(tracks, position, autoplay = true)
                 true
             } else false
-        }, queueChanged = { tracks ->
+        }, selectBook = { id, tracks -> playback?.select("book:$id", tracks) }, queueChanged = { tracks, removed ->
             val service = playback
             val current = service?.currentTrack
             if (service != null && current?.online != null) {
                 val bookTracks = tracks.filter { it.online?.bookId == current.online.bookId }
                 if (bookTracks.any { it.key == current.key }) service.updateQueue(bookTracks)
+                else if (bookTracks.isEmpty()) service.openStories(tracks)
                 else service.load(bookTracks, startAt = 0, autoplay = false)
-            }
+            } else if (service?.listId == "book:0") service.openStories(tracks)
+            removed.forEach { service?.forget("book:$it") }
         })
         binding.onlinePlaylistPage.addView(onlinePanel, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
         ))
-        binding.localPlaylistTab.setOnClickListener { showPickerPage() }
+        binding.localPlaylistTab.setOnClickListener { selectLocal(); showPickerPage() }
         binding.languageButton.setOnClickListener { AppLanguage.choose(this) }
         binding.onlinePlaylistTab.setOnClickListener { showOnlinePage() }
         binding.storySwitch.isChecked = StoryAccess.enabled(this)
@@ -442,7 +460,7 @@ class MainActivity : Activity() {
                 StoryAccess.setEnabled(this, false)
                 binding.storySwitch.isChecked = false
                 onlinePanel.disable()
-                if (playback?.currentTrack?.online != null) loadQueue(0, false)
+                selectLocal()
                 if (tablet == null) showPickerPage() else showTrackPage()
             } else showOnlinePage()
         }
@@ -535,6 +553,7 @@ class MainActivity : Activity() {
             }
             return
         }
+        playback?.openStories(readOnlineQueue(this))
         onOnlinePage = true
         onTrackPage = false
         binding.pickerHeader.visibility = if (tablet == null) View.VISIBLE else View.GONE
@@ -586,9 +605,9 @@ class MainActivity : Activity() {
         renderEditActions(trackAdapter.checkedCount)
     }
 
-    /** 从清单进入某个列表：切过去并直接落到曲目页。 */
+    /** 恢复目标列表并显示曲目。@param id 本地列表标识 @return Unit，无异常。 */
     private fun enterPlaylist(id: String) {
-        if (id != library.currentId) switchPlaylist(id)
+        if (id != library.currentId || playback?.listId != id) switchPlaylist(id)
         showTrackPage()
     }
 
@@ -601,16 +620,21 @@ class MainActivity : Activity() {
         binding.playlistEmptyText.visibility = if (empty) View.VISIBLE else View.GONE
     }
 
-    /** 正在播的曲目属于哪个列表；没在播返回 null。 */
+    /** 读取当前播放归属。@return 稳定列表标识，无曲目时为空，无异常。 */
     private fun playingPlaylistId(): String? =
-        playingKey()?.let { key -> library.playlists.firstOrNull { m -> m.tracks.any { it.key == key } }?.id }
+        playback?.listId?.takeIf { playback?.currentTrack != null }
+
+    /** 恢复最近选中的本地列表。@return Unit，无异常。 */
+    private fun selectLocal() {
+        playback?.select(library.currentId, library.current.sortedTracks())
+    }
 
     /** 切换当前列表并刷新平板标题。@param id 列表标识 @return Unit，无异常。 */
     private fun switchPlaylist(id: String) {
         library.select(id)
+        selectLocal()
         if (tablet != null) showTrackPage()
         renderPlaylists()
-        loadQueue(startAt = 0, autoplay = false)
         renderEmptyState()
         setStatus(getString(R.string.tracks_count_format, library.current.sortedTracks().size))
     }
@@ -650,10 +674,10 @@ class MainActivity : Activity() {
             .show()
     }
 
-    /** 抽屉内容整体重刷：排序/增删/切列表后共用。 */
+    /** 同步当前列表的排序和编辑，保留其他队列。@return Unit，无异常。 */
     private fun refreshSheet() {
         val tracks = library.current.sortedTracks()
-        playback?.updateQueue(tracks)
+        if (playback?.listId == library.currentId) playback?.updateQueue(tracks)
         trackAdapter.setItems(tracks, playingKey())
         renderEmptyState()
     }
@@ -730,8 +754,10 @@ class MainActivity : Activity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
                 library.delete(model.id)
+                if (playback?.listId == model.id) selectLocal()
+                playback?.forget(model.id)
                 renderPlaylists()
-                loadQueue(startAt = 0, autoplay = false)
+                if (tablet != null) showTrackPage()
                 renderEmptyState()
             }
             .show()
@@ -892,12 +918,13 @@ class MainActivity : Activity() {
      * @param tracks 通过检查的曲目
      * @param encrypted 已跳过的加密文件数
      * @param unsupported 其余未通过检查的文件数
+     * @return Unit，无额外异常
      */
     private fun finishImport(targetId: String, tracks: List<Track>, encrypted: Int, unsupported: Int) {
         val added = library.addTracks(targetId, tracks)
         if (isDestroyed || isFinishing) return
         if (added > 0 && targetId == library.currentId) {
-            if (playback?.queue?.isEmpty == true) loadQueue(startAt = 0, autoplay = false)
+            if (playback?.listId == targetId && playback?.queue?.isEmpty == true) loadQueue(startAt = 0, autoplay = false)
             else refreshSheet()
             renderEditActions(trackAdapter.checkedCount)
         }

@@ -1,7 +1,7 @@
-// PPlayer.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// PPlayer.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 封装 MediaPlayer 和音频会话，按 PPlayer 品牌命名播放内核及线程。
+// updated: 2026-12-15T22:14:37+08:00
+// desc: 准备完成后按当前列表倍速播放，暂停时设置倍速不启动音频。
 
 package net.tech30.pplayer
 
@@ -149,9 +149,24 @@ class PPlayer(private val context: Context) {
         }
     }
 
-/** 开始或继续播放；尚未准备完成时静默忽略（无 player 可操作）。 */
+    var speed = 1f
+        set(value) {
+            field = value
+            if (isPlaying) applySpeed()
+        }
+
+    /** 将倍速应用于已开始的媒体，旧系统和不支持变速的解码器保留默认速度。@return Unit，无异常。 */
+    private fun applySpeed() {
+        if (android.os.Build.VERSION.SDK_INT >= 23) runCatching {
+            player?.let { it.playbackParams = it.playbackParams.setSpeed(speed) }
+        }
+    }
+
+    /** 按列表保存的倍速开始或继续。@return Unit，播放器非法状态时抛出 IllegalStateException。 */
     fun play() {
-        if (isPrepared) player?.start()
+        if (!isPrepared) return
+        player?.start()
+        applySpeed()
     }
 
 /** 暂停；未在播放时不做任何事，避免 MediaPlayer 在错误状态下抛异常。 */

@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-zh/strings.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-zh/strings.xml v1.9.4 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T15:43:26+08:00
-     desc: 显示 PPlayer 本地化名称、宣传语及桌面组件说明。 -->
+     updated: 2026-12-15T22:14:37+08:00
+     desc: 为播放列表增加本地化随机模式名称。 -->
 <resources>
     <string name="app_name">纯听</string>
     <string name="play">播放</string>
@@ -160,4 +160,5 @@
     <string name="widget_add">添加桌面组件</string>
     <string name="widget_description">在桌面查看进度、播放、暂停或切换曲目。</string>
     <string name="slogan">让聆听回归纯粹。</string>
+    <string name="repeat_shuffle">随机播放</string>
 </resources>

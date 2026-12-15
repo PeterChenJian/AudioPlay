@@ -1,7 +1,7 @@
-// ports/app/library.js v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:55:46+08:00
-// desc: 手机先显示列表卡片再进入曲目，桌面和平板保留侧栏管理。
+// updated: 2026-12-15T22:16:33+08:00
+// desc: 列表切换与编辑时按稳定 ID 恢复、清理本地及在线进度。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
@@ -37,6 +37,8 @@ const initial = {
   consent: false,
   queue: [],
   played: [],
+  records: {},
+  speed: 1,
 }
 const db = { ...initial, ...JSON.parse(localStorage.getItem('player') || '{}') }
 let accessGeneration = 0
@@ -151,7 +153,9 @@ const listName = (l) => l?.name || t('demo_name')
 /** Read the selected local list. @returns {object} Playlist. @throws None. */
 const currentList = () => db.lists.find((l) => l.id === db.view) || db.lists[0]
 /** Look up tracks. @param {string} id Queue id. @returns {Array} Tracks. @throws None. */
-const queueOf = (id) => (id === 'online' ? db.queue : db.lists.find((l) => l.id === id)?.tracks || [])
+const queueOf = (id) => id.startsWith('book:')
+  ? db.queue.filter((x) => 'book:' + x.book === id)
+  : db.lists.find((l) => l.id === id)?.tracks || []
 /** Resolve the playing track. @returns {object|undefined} Track if present. @throws None. */
 const current = () => queueOf(db.list).find((x) => x.id === db.id)
 /** Add a track or search result row. @param {string} name Primary text. @param {string} info Supporting text. @param {Function} play Click. @param {number} index Position. @param {boolean} active Current status. @returns {HTMLElement} Appended row. @throws None. */
@@ -177,6 +181,7 @@ async function add(folder) {
       list.tracks.push({ ...x, date: Date.now() + n++ })
       known.add(x.id)
     }
+  if (list.id === db.list && !current() && n) load(list.id, list.tracks[0].id, false)
   save()
   renderList()
   notice(t('added_format', n))
@@ -184,8 +189,10 @@ async function add(folder) {
 /** Reconcile a removed track without disrupting unrelated playback. @returns {void} @throws None. */
 function reconcile() {
   if (!current()) {
-    const l = currentList()
-    load(l.id, l.tracks[0]?.id, false)
+    delete db.records[db.list]
+    if (queueOf(db.list).length) load(db.list, queueOf(db.list)[0].id, false)
+    else if (db.list.startsWith('book:')) switchList(storyList())
+    else switchList(currentList().id, true)
   } else {
     save()
     renderList()
@@ -205,6 +212,7 @@ function localView() {
       l.id,
       (id) => {
         db.view = id
+        switchList(id)
         editing = false
         selected.clear()
         save()
@@ -218,6 +226,7 @@ function localView() {
         if (name) {
           db.view = crypto.randomUUID()
           db.lists.push({ id: db.view, name, tracks: [] })
+          switchList(db.view)
           picking = false
           editing = false
           selected.clear()
@@ -241,6 +250,7 @@ function localView() {
     db.lists.forEach((list, i) => {
       const entry = row(listName(list), t('playlist_tracks_format', list.tracks.length), () => {
         db.view = list.id
+        switchList(list.id)
         editing = false
         selected.clear()
         picking = false
@@ -275,6 +285,7 @@ function localView() {
       button(t('delete_current'), async () => {
         if (db.lists.length === 1) return notice(t('cannot_delete_last'))
         if (await ask(t('delete'), t('confirm_delete_playlist', listName(l)))) {
+          delete db.records[l.id]
           db.lists = db.lists.filter((x) => x !== l)
           db.view = db.lists[0].id
           editing = false
@@ -374,6 +385,8 @@ function renderList() {
 function panel(next) {
   if (phone && next === 'local') picking = true
   tab = next
+  if (next === 'local') switchList(currentList().id)
+  else if (db.consent) switchList(storyList())
   document.body.classList.remove('collapsed')
   document.body.classList.toggle('panel', overlay())
   $('rows').scrollTop = 0

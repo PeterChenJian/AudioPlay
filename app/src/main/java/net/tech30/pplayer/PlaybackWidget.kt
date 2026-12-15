@@ -1,7 +1,7 @@
-// PlaybackWidget.kt v1.8.5 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T17:18:06+08:00
-// desc: 异步加载本地音频封面，绑定曲名和五个白色播放控件。
+// updated: 2026-12-15T22:24:51+08:00
+// desc: 组件与服务共用按列表的进度读取，按稳定曲目标识兼容旧版记录。
 
 package net.tech30.pplayer
 
@@ -27,23 +27,41 @@ import android.os.Looper
 import java.util.concurrent.Executors
 
 /** 由应用和桌面共同读取的本地续播信息。 */
-internal data class PlaybackResume(val tracks: List<Track>, val index: Int, val position: Int, val duration: Int) {
+internal data class PlaybackResume(
+    val tracks: List<Track>, val index: Int, val position: Int, val duration: Int,
+    val list: String, val playing: Boolean = false, val mode: RepeatMode = RepeatMode.OFF, val speed: Float = 1f,
+) {
     companion object {
         /**
-         * 按稳定标识匹配上次曲目，关闭在线功能后不读取书籍队列。
-         * @param context 应用、组件或服务上下文
-         * @return 匹配的曲目及进度，失效时回到本地队首，无额外异常
+         * 将旧全局记录归入最后的本地列表或书籍，按曲目标识重新匹配排序后的队列。
+         * @param context 应用上下文
+         * @param requested 指定列表，默认读取当前列表
+         * @param source 已有队列，组件冷启动时从库中重建
+         * @return 列表记录，曲目失效时停在首项，无额外异常
          */
-        fun read(context: Context): PlaybackResume {
-            val saved = context.getSharedPreferences("playback_resume", Context.MODE_PRIVATE)
-            val book = saved.getInt("book", 0)
-            val local = Library.get(context).current.sortedTracks()
-            val tracks = if (book > 0 && StoryAccess.enabled(context))
-                readOnlineQueue(context).filter { it.online?.bookId == book } else local
-            val key = saved.getString("key", null)
+        fun read(context: Context, requested: String? = null, source: List<Track>? = null): PlaybackResume {
+            val prefs = context.getSharedPreferences("playback_resume", Context.MODE_PRIVATE)
+            val local = Library.get(context).current
+            val oldBook = prefs.getInt("book", 0)
+            val legacy = if (oldBook > 0) "book:$oldBook" else local.id
+            var id = requested ?: prefs.getString("active", legacy) ?: legacy
+            val book = id.takeIf { it.startsWith("book:") }?.substringAfter(':')?.toIntOrNull()
+            val online = if (book != null && StoryAccess.enabled(context))
+                source ?: readOnlineQueue(context).filter { it.online?.bookId == book } else null
+            if (requested == null && online.isNullOrEmpty()) id = local.id
+            val tracks = if (id.startsWith("book:")) online.orEmpty() else source ?: local.sortedTracks()
+            val record = runCatching { org.json.JSONObject(prefs.getString("record:$id", "{}") ?: "{}") }
+                .getOrElse { org.json.JSONObject() }
+            val migrate = !prefs.contains("active") && id == legacy
+            val key = if (migrate) prefs.getString("key", null) else record.optString("key")
             val index = tracks.indexOfFirst { it.key == key }
-            if (index < 0) return PlaybackResume(local, 0, 0, 0)
-            return PlaybackResume(tracks, index, saved.getInt("position", 0), saved.getInt("duration", 0))
+            val mode = RepeatMode.values().firstOrNull { it.name == record.optString("mode") } ?: RepeatMode.OFF
+            val speed = record.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
+            if (index < 0) return PlaybackResume(tracks, 0, 0, 0, id, mode = mode, speed = speed)
+            return PlaybackResume(tracks, index,
+                if (migrate) prefs.getInt("position", 0) else record.optInt("position"),
+                if (migrate) prefs.getInt("duration", 0) else record.optInt("duration"),
+                id, record.optBoolean("playing"), mode, speed)
         }
     }
 }

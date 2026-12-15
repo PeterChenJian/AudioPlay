@@ -1,10 +1,10 @@
-// ports/app/player.js v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:55:46+08:00
-// desc: 按设备安排控件，手机使用序号、剩余时间及两排播控，平板保留双栏。
+// updated: 2026-12-15T22:22:24+08:00
+// desc: 统一按列表恢复播放意图、进度与模式，忽略失效事件和初始化回写。
 
 const audio = $('audio'),
-  repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one']
+  repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
 let generation = 0,
   playing = false,
   ready = false,
@@ -61,10 +61,11 @@ function progress(force = false) {
   $('progress').disabled = !duration
   $('elapsed').textContent = clock(position)
   $('length').textContent = phone ? '-' + clock(Math.max(0, duration - position)) : clock(duration)
-  if (phone) $('status').textContent = t('status_format', clock(position), clock(duration), t(repeatKeys[db.repeat]))
+  if (phone) $('status').textContent = t('status_format', clock(position), clock(duration), t(repeatKeys[db.repeat]) + ' · ' + db.speed + '×')
   db.pos = position
   if (force || Date.now() - lastWrite > 1500) {
     lastWrite = Date.now()
+    if (generation) checkpoint()
     save()
   }
 }
@@ -74,11 +75,11 @@ function refresh() {
     name = track ? titleOf(track) : t('empty_list_cannot_play'),
     list = queueOf(db.list)
   const album =
-    db.list === 'online' ? t('online_stories') : listName(db.lists.find((l) => l.id === db.list))
+    db.list.startsWith('book:') ? t('online_stories') : listName(db.lists.find((l) => l.id === db.list))
   $('album').textContent = album + '   ·   ' + Math.max(0, list.indexOf(track) + 1) + ' / ' + list.length
   $('current').textContent = phone && track ? t('track_index_format', list.indexOf(track) + 1, list.length, name) : name
   $('current').title = name
-  $('status').textContent = t(repeatKeys[db.repeat])
+  $('status').textContent = t(repeatKeys[db.repeat]) + ' · ' + db.speed + '×'
   $('loop').className = db.repeat === 0 ? '' : db.repeat === 2 ? 'active one' : 'active'
   $('toggle').innerHTML = icon(playing ? 'pause' : 'play')
   $('toggle').title = t(playing ? 'pause' : 'play')
@@ -109,6 +110,7 @@ function refresh() {
 function stateChanged(value) {
   if (playing === value) return
   playing = value
+  if (value) { wanted = true; progress(true) }
   if (!value) {
     pauseAt = performance.now()
     falling = [...levels]
@@ -152,29 +154,68 @@ function spectrum(now) {
   if (playing || scale > 0) raf = requestAnimationFrame(spectrum)
 }
 let nativeLevels = null
-/** Load a track without autoplay on cold start. @param {string} list Queue id. @param {string} id Track id. @param {boolean} autoplay Playback intent. @param {number} at Saved seconds. @returns {Promise<void>} Source attached. @throws None, failures show a message. */
-async function load(list, id, autoplay, at = 0) {
+/**
+ * Record the live source only while its list and track still exist.
+ * @returns {void} No write for removed entries. @throws None.
+ */
+function checkpoint() {
+  if (!current()) return
+  db.records[db.list] = { id: db.id, pos: position, duration, playing: wanted, repeat: db.repeat, speed: db.speed }
+  if (db.list.startsWith('book:')) db.lastBook = db.list
+}
+/** Pick the last available book or a silent empty queue. @returns {string} Stable list key. @throws None. */
+function storyList() {
+  return db.lastBook && queueOf(db.lastBook).length ? db.lastBook : 'book:' + (db.queue[0]?.book || 0)
+}
+/**
+ * Switch by list identity and validate the saved track against the current order.
+ * @param {string} id Playlist or book key. @param {boolean} force Rebuild even the current queue.
+ * @returns {Promise<void>} Source selection completed. @throws DOMException if local storage is full.
+ */
+async function switchList(id, force = false) {
+  if (id.startsWith('book:') && !db.consent) return
+  if (id === db.list && !force) return
+  const tracks = queueOf(id), saved = db.records[id]
+  const valid = saved && tracks.some((x) => x.id === saved.id)
+  await load(id, valid ? saved.id : tracks[0]?.id, !!(valid && saved.playing), valid ? saved.pos : 0)
+}
+/**
+ * Snapshot before stopping, then replace the selection synchronously so rapid taps cannot cross queues.
+ * @param {string} list Queue id. @param {string} id Track id. @param {boolean} autoplay Playback intent.
+ * @param {number} at Saved seconds. @returns {Promise<void>} Source attached. @throws DOMException if storage is full.
+ */
+async function load(list, id, autoplay, at) {
+  if (list.startsWith('book:') && !db.consent) return
   const gen = ++generation
+  if (list !== db.list) {
+    if (!apple && ready) position = audio.currentTime
+    checkpoint()
+  }
+  const saved = db.records[list]
+  at ??= list !== db.list && saved?.id === id ? saved.pos : 0
   ready = false
-  wanted = autoplay
-  duration = 0
-  if (apple) {
-    await host.call('stop').catch(() => {})
-    if (gen !== generation) return
-  } else {
+  const stopped = apple ? host.call('stop').catch(() => {}) : null
+  if (!apple) {
     audio.pause()
     audio.removeAttribute('src')
     audio.load()
   }
-  if (gen !== generation) return
   stateChanged(false)
+  if (list !== db.list) {
+    db.repeat = saved?.repeat ?? 0
+    db.speed = saved?.speed ?? 1
+  }
+  wanted = autoplay
   db.list = list
   db.id = id
+  duration = saved && saved.id === id ? saved.duration || 0 : 0
   position = at
   nativeLevels = null
   progress(true)
   refresh()
   renderList()
+  if (apple) await stopped
+  if (gen !== generation) return
   const track = current()
   if (!track || (track.chapter && (!db.consent || (!autoplay && !cached.has(track.chapter))))) return
   try {
@@ -185,6 +226,7 @@ async function load(list, id, autoplay, at = 0) {
       title: titleOf(track),
       gen,
       at,
+      speed: db.speed,
       autoplay,
     }
     if (track.chapter && !cached.has(track.chapter)) args.url = await resolveStory(track)
@@ -202,7 +244,8 @@ async function load(list, id, autoplay, at = 0) {
         if (gen !== generation) return
         ready = true
         duration = Number.isFinite(audio.duration) ? audio.duration : 0
-        if (at > 0) audio.currentTime = Math.min(at, duration || at)
+        audio.playbackRate = db.speed
+        if (position > 0) audio.currentTime = Math.min(position, duration || position)
         progress()
         if (wanted) start()
       }
@@ -211,12 +254,15 @@ async function load(list, id, autoplay, at = 0) {
   } catch (e) {
     if (gen === generation) {
       wanted = false
+      progress(true)
       notice(storyError(e))
     }
   }
 }
 /** Start the current audio engine. @returns {Promise<void>} Playback attempted. @throws None, player errors are displayed. */
 async function start() {
+  const gen = generation
+  wanted = true
   try {
     if (apple) return await host.call('play')
     if (!ctx) {
@@ -228,17 +274,21 @@ async function start() {
       fft.connect(ctx.destination)
     }
     await ctx.resume()
-    await audio.play()
+    if (gen === generation && wanted) await audio.play()
   } catch (e) {
-    if (e.name !== 'AbortError') notice(t('err_undecodable'))
+    if (gen === generation) {
+      wanted = false
+      progress(true)
+      if (e.name !== 'AbortError') notice(t('err_undecodable'))
+    }
   }
 }
 /** Clamp a relative or absolute seek to the track. @param {number} to Seconds. @returns {void} @throws None. */
 function seek(to) {
   if (!duration) return
   position = Math.min(duration, Math.max(0, to))
-  if (apple) host.call('seek', { position })
-  else audio.currentTime = position
+  if (ready && apple) host.call('seek', { position })
+  else if (ready) audio.currentTime = position
   progress(true)
 }
 /** Advance in the originating list, respecting repeat mode. @param {number} delta Signed offset. @param {boolean} auto Natural completion. @returns {void} @throws None. */
@@ -248,6 +298,7 @@ function step(delta, auto = false) {
   if (!tracks.length) return
   if (auto && tracks[i]?.chapter && !db.played.includes(db.id)) db.played.push(db.id)
   let n = auto && db.repeat === 2 ? i : i + delta
+  if (db.repeat === 3 && delta > 0 && tracks.length > 1) n = i + 1 + Math.floor(Math.random() * (tracks.length - 1))
   if (n >= tracks.length && auto && !db.repeat) {
     load(db.list, db.id, false)
     return
@@ -259,8 +310,10 @@ function step(delta, auto = false) {
 function command(key) {
   if (key === 'toggle') {
     if (!current()) return panel('local')
-    if (playing) {
+    if (playing || wanted) {
       wanted = false
+      if (!ready) return load(db.list, db.id, false, position)
+      progress(true)
       if (apple) host.call('pause')
       else audio.pause()
     } else if (!ready) load(db.list, db.id, true, position)
@@ -268,11 +321,11 @@ function command(key) {
   } else if (key === 'forward' || key === 'rewind') seek(position + (key === 'forward' ? 5 : -5))
   else if (key === 'next' || key === 'previous') step(key === 'next' ? 1 : -1)
   else if (key === 'loop') {
-    db.repeat = (db.repeat + 1) % 3
-    save()
+    db.repeat = (db.repeat + 1) % 4
+    progress(true)
     refresh()
   } else if (key === 'queue') {
-    if (overlay()) return panel(db.list === 'online' ? 'stories' : 'local')
+    if (overlay()) return panel(db.list.startsWith('book:') ? 'stories' : 'local')
     document.body.classList.toggle('collapsed')
   }
 }
@@ -287,6 +340,8 @@ function nativeEvent(e) {
   if (e.gen !== generation) return
   if (e.ended) return step(1, true)
   if (e.error) {
+    wanted = false
+    progress(true)
     ready = false
     stateChanged(false)
     return notice(t('err_undecodable'))
@@ -295,10 +350,12 @@ function nativeEvent(e) {
     nativeLevels = e.levels
     return
   }
-  duration = e.duration || 0
+  const changed = typeof e.wanted === 'boolean' && wanted !== e.wanted
+  if (changed) wanted = e.wanted
+  duration = e.duration || duration
   position = e.position || 0
   stateChanged(!!e.playing)
-  progress()
+  progress(changed)
 }
 /**
  * Arrange the existing controls like the native Android handset without duplicating playback state.
@@ -328,11 +385,36 @@ async function boot() {
   host.listen(nativeEvent)
   await host.call('online', { enabled: db.consent })
   cached = new Set(await host.call('cached'))
-  if (!db.consent && db.list === 'online') {
-    position = 0
+  if (db.list === 'online') {
+    const track = db.queue.find((x) => x.id === db.id)
+    db.list = 'book:' + (track?.book || 0)
+  }
+  if (current() && !db.records[db.list]) checkpoint()
+  if (db.list.startsWith('book:') && db.consent && current()) tab = 'stories'
+  else if (!current() || db.list.startsWith('book:')) {
     db.list = currentList().id
     db.id = currentList().tracks[0]?.id
-    db.pos = 0
+    db.repeat = 0
+    db.speed = 1
+    position = 0
+  }
+  if (tab === 'local') db.view = db.list
+  const saved = db.records[db.list]
+  db.repeat = saved?.repeat ?? db.repeat
+  db.speed = saved?.speed ?? db.speed
+  const status = $('status')
+  status.setAttribute('role', 'button')
+  status.tabIndex = 0
+  status.style.cursor = 'pointer'
+  status.onclick = () => {
+    db.speed = db.speed >= 2 ? 0.5 : db.speed + 0.25
+    if (apple) host.call('speed', { speed: db.speed })
+    else audio.playbackRate = db.speed
+    progress(true)
+    refresh()
+  }
+  status.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); status.click() }
   }
   translate()
   for (const key of ['toggle', 'previous', 'next', 'forward', 'rewind', 'loop', 'queue'])
@@ -404,9 +486,14 @@ async function boot() {
     }
   }
   if (!apple) {
-    audio.onplaying = () => stateChanged(true)
-    audio.onpause = () => stateChanged(false)
-    audio.onended = () => step(1, true)
+    audio.onplaying = () => { if (ready && !audio.paused) stateChanged(true) }
+    audio.onpause = () => {
+      if (!ready || !audio.paused) return
+      wanted = false
+      position = audio.currentTime
+      stateChanged(false)
+    }
+    audio.onended = () => { if (ready && audio.ended) step(1, true) }
     audio.ontimeupdate = () => {
       if (ready) {
         position = audio.currentTime
@@ -414,7 +501,9 @@ async function boot() {
       }
     }
     audio.onerror = () => {
-      if (audio.hasAttribute('src')) {
+      if (audio.hasAttribute('src') && audio.error) {
+        wanted = false
+        progress(true)
         ready = false
         stateChanged(false)
         notice(t('err_undecodable'))
@@ -437,8 +526,14 @@ async function boot() {
         } catch {}
       }
   }
-  window.addEventListener('pagehide', () => progress(true))
-  await load(db.list, db.id, false, db.pos)
+  /** Flush the live cursor before background suspension. @returns {void} @throws DOMException if storage is full. */
+  const flush = () => {
+    if (!apple && ready) position = audio.currentTime
+    progress(true)
+  }
+  window.addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
+  await switchList(db.list, true)
   if (apple) await host.call('ready')
 }
 boot().catch((e) => {

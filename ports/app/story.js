@@ -1,7 +1,7 @@
-// ports/app/story.js v1.9.1 | author: Peter | copyright (c) 2026 Peter
+// ports/app/story.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:15:26+08:00
-// desc: 用单一授权开关呈现在线状态，支持先查看条款并在开启时单独确认。
+// updated: 2026-12-15T22:22:24+08:00
+// desc: 按书籍划分播放队列与可见章节，授权后恢复书籍播放，删除作品时清理记录。
 
 let browse = { kind: 'queue' },
   epoch = 0,
@@ -108,6 +108,7 @@ function join(tracks) {
       ids.add(x.id)
       n++
     }
+  if (n && db.list === 'book:0') switchList(storyList())
   save()
   renderList()
   return n
@@ -153,12 +154,13 @@ async function consent() {
   db.consent = enable
   browse = { kind: 'queue' }
   if (!enable) {
-    if (db.list === 'online') load(currentList().id, currentList().tracks[0]?.id, false)
+    if (db.list.startsWith('book:')) switchList(currentList().id)
     await cancelJob(false)
   }
   save()
   await host.call('online', { enabled: enable })
   cached = new Set(await host.call('cached'))
+  if (enable) switchList(storyList())
   renderList()
 }
 /** Render local consent, catalogue browsing, playback queue and manual cache actions. @returns {void} @throws None. */
@@ -264,7 +266,7 @@ function storyView() {
   }
   const items =
     b.kind === 'queue'
-      ? db.queue
+      ? queueOf(db.list)
       : b.kind === 'cache'
         ? [
             ...new Map(
@@ -303,6 +305,12 @@ function storyView() {
     )
     tools.append(actions)
   }
+  if (b.kind === 'queue' && items.length) {
+    const books = new Map(db.queue.map((item) => ['book:' + item.book, item.title]))
+    const picker = select([...books], db.list, (id) => switchList(id))
+    picker.setAttribute('aria-label', t('online_queue_short'))
+    tools.append(picker)
+  }
   const cleared = new Set()
   items.forEach((item, i) => {
     if (item.chapter) {
@@ -334,10 +342,10 @@ function storyView() {
         () => {
           join([item])
           document.body.classList.remove('panel')
-          load('online', item.id, true)
+          load('book:' + item.book, item.id, true)
         },
         i,
-        db.list === 'online' && db.id === item.id,
+        db.list === 'book:' + item.book && db.id === item.id,
       )
       if (b.kind === 'book') {
         const check = el('input')
@@ -360,6 +368,8 @@ function storyView() {
             async () => {
               if (!(await ask(t('delete'), t('online_remove_book', item.title)))) return
               if (job?.item.book === item.book) await cancelJob(false)
+              delete db.records['book:' + item.book]
+              if (db.lastBook === 'book:' + item.book) delete db.lastBook
               db.queue = db.queue.filter((x) => x.book !== item.book)
               reconcile()
             },
