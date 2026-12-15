@@ -1,7 +1,7 @@
-// PlaybackWidget.kt v1.8.4 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.8.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T16:49:16+08:00
-// desc: 同步紧凑组件的播放状态并绑定五秒快进、后退按钮。
+// updated: 2026-12-15T17:18:06+08:00
+// desc: 异步加载本地音频封面，绑定曲名和五个白色播放控件。
 
 package net.tech30.pplayer
 
@@ -13,7 +13,18 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
-import java.util.Locale
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 
 /** 由应用和桌面共同读取的本地续播信息。 */
 internal data class PlaybackResume(val tracks: List<Track>, val index: Int, val position: Int, val duration: Int) {
@@ -39,7 +50,7 @@ internal data class PlaybackResume(val tracks: List<Track>, val index: Int, val 
 
 class PlaybackWidget : AppWidgetProvider() {
     /**
-     * 新增或重建组件时，优先使用当前播放快照，不启动解码器。
+     * 新增或重建组件时，恢复曲名并异步读取本地封面。
      * @param context 接收广播的上下文
      * @param appWidgetManager 系统组件管理器
      * @param appWidgetIds 本次需要更新的实例
@@ -47,28 +58,29 @@ class PlaybackWidget : AppWidgetProvider() {
      */
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val state = latest ?: PlaybackResume.read(context).let {
-            State(it.tracks.getOrNull(it.index), it.position, it.duration, false)
+            State(it.tracks.getOrNull(it.index), false)
         }
-        appWidgetManager.updateAppWidget(appWidgetIds, render(context, state))
+        latest = state
+        update(context, appWidgetManager, appWidgetIds, state)
     }
 
-    private data class State(val track: Track?, val position: Int, val duration: Int, val playing: Boolean)
+    private data class State(val track: Track?, val playing: Boolean)
 
     companion object {
         private var latest: State? = null
 
         /**
-         * 保留不持有服务引用的内存快照，仅向存在的组件发送更新。
+         * 保留标题与播控状态，在已添加组件时同步封面。
          * @param service 当前播放服务
          * @param playing 是否处于播放或缓冲状态
          * @return Unit，无额外异常
          */
         fun sync(service: PlaybackService, playing: Boolean) {
-            val state = State(service.currentTrack, service.positionMs, service.durationMs, playing)
+            val state = State(service.currentTrack, playing)
             latest = state
             val manager = AppWidgetManager.getInstance(service)
             val ids = manager.getAppWidgetIds(ComponentName(service, PlaybackWidget::class.java))
-            if (ids.isNotEmpty()) manager.updateAppWidget(ids, render(service, state))
+            if (ids.isNotEmpty()) update(service, manager, ids, state)
         }
 
         /**
@@ -84,16 +96,81 @@ class PlaybackWidget : AppWidgetProvider() {
             else PendingIntent.getService(context, 1, intent, PendingIntent.FLAG_IMMUTABLE)
         }
 
-        /**
-         * 格式化总分钟与秒数，兼容长篇章节。
-         * @param millis 非负毫秒数
-         * @return 分秒文本，无额外异常
-         */
-        private fun time(millis: Int): String =
-            String.format(Locale.ROOT, "%02d:%02d", millis / 60000, millis / 1000 % 60)
+        private val artworkWorker = Executors.newSingleThreadExecutor()
+        private val main = Handler(Looper.getMainLooper())
+        private var artworkUri: Uri? = null
+        private var artwork: Bitmap? = null
 
         /**
-         * 按播放器语言绑定标题、进度和五键播控，空列表引导用户打开应用。
+         * 先显示当前封面或插画，切歌时在后台读取新封面，丢弃过期结果。
+         * @param context 组件或服务上下文
+         * @param manager 桌面组件管理器
+         * @param ids 需要刷新的组件编号
+         * @param state 当前曲目和播放状态
+         * @return Unit，封面不可用时保留插画，无额外异常
+         */
+        private fun update(context: Context, manager: AppWidgetManager, ids: IntArray, state: State) {
+            val uri = state.track?.uri?.takeIf { it.scheme == "content" || it.scheme == "file" }
+            val changed = uri != artworkUri
+            if (changed) {
+                artworkUri = uri
+                artwork = null
+            }
+            manager.updateAppWidget(ids, render(context, state))
+            if (!changed || uri == null) return
+            val app = context.applicationContext
+            artworkWorker.execute {
+                val bitmap = readCover(app, uri) ?: return@execute
+                main.post {
+                    val current = latest ?: return@post
+                    if (artworkUri == uri) {
+                        artwork = bitmap
+                        manager.updateAppWidget(ComponentName(app, PlaybackWidget::class.java), render(app, current))
+                    }
+                }
+            }
+        }
+
+        /**
+         * 降采样音频内嵌封面，居中裁成与组件相同圆角的方图。
+         * @param context 应用上下文
+         * @param uri 本地音频地址
+         * @return 小尺寸封面，缺图、权限失效或解码异常时返回 null
+         */
+        private fun readCover(context: Context, uri: Uri): Bitmap? {
+            try {
+                val reader = MediaMetadataRetriever()
+                val bytes = try {
+                    reader.setDataSource(context, uri)
+                    reader.embeddedPicture ?: return null
+                } finally {
+                    reader.release()
+                }
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 512) {
+                    options.inSampleSize *= 2
+                }
+                options.inJustDecodeBounds = false
+                val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+                val side = minOf(source.width, source.height)
+                val x = (source.width - side) / 2
+                val y = (source.height - side) / 2
+                val result = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+                val bounds = RectF(0f, 0f, 192f, 192f)
+                val canvas = Canvas(result)
+                canvas.clipPath(Path().apply {
+                    addRoundRect(bounds, floatArrayOf(56f,56f,17f,17f,17f,17f,56f,56f), Path.Direction.CW)
+                })
+                canvas.drawBitmap(source, Rect(x, y, x + side, y + side), bounds, Paint(Paint.FILTER_BITMAP_FLAG))
+                return result
+            } catch (_: Exception) {
+                return null
+            }
+        }
+
+        /**
+         * 按播放器语言绑定方形封面、标题和五键播控，空列表引导用户打开应用。
          * @param context 组件或播放服务上下文
          * @param state 当前播放快照
          * @return 可供桌面启动器展示的 RemoteViews，无额外异常
@@ -114,9 +191,11 @@ class PlaybackWidget : AppWidgetProvider() {
                 setContentDescription(R.id.widgetPrevious, ui.getString(R.string.previous))
                 setContentDescription(R.id.widgetNext, ui.getString(R.string.next))
                 setTextViewText(R.id.widgetTitle, state.track?.displayTitle(ui) ?: ui.getString(R.string.empty_list_cannot_play))
-                setTextViewText(R.id.widgetTime, time(state.position) + " / " + time(state.duration))
-                setProgressBar(R.id.widgetProgress, state.duration.coerceAtLeast(1), state.position, false)
-                setImageViewResource(R.id.widgetToggle, if (state.playing) R.drawable.ic_pause else R.drawable.ic_play)
+                val cover = artwork
+                if (cover == null) setImageViewResource(R.id.widgetOpen, R.drawable.widget_cover)
+                else setImageViewBitmap(R.id.widgetOpen, cover)
+                setImageViewResource(R.id.widgetToggle, if (state.playing) R.drawable.widget_pause else R.drawable.widget_play)
+                setOnClickPendingIntent(R.id.widgetTitle, open)
                 setContentDescription(R.id.widgetToggle, ui.getString(if (state.playing) R.string.pause else R.string.play))
                 setOnClickPendingIntent(R.id.widgetOpen, open)
                 for ((view, action) in listOf(

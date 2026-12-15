@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.8.4 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.8.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T16:49:16+08:00
-// desc: 处理播放队列与桌面前后五秒跳转，限制在当前曲目时长内。
+// updated: 2026-12-15T17:18:06+08:00
+// desc: 保留续播检查点，取消组件不再需要的定时进度刷新。
 
 package net.tech30.pplayer
 
@@ -52,11 +52,10 @@ class PlaybackService : Service() {
     val durationMs get() = if (player.isPrepared) player.durationMs else savedDuration
 
     private val checkpoint = object : Runnable {
-        /** 播放期间定期保存进度并更新已添加的桌面组件。返回 Unit，无异常。 */
+        /** 定期保存进度，组件已移除时间显示，无需定时刷新。返回 Unit，无异常。 */
         override fun run() {
             if (player.isPlaying) {
                 saveProgress()
-                PlaybackWidget.sync(this@PlaybackService, playRequested)
                 mainHandler.postDelayed(this, 3000L)
             }
         }

@@ -1,9 +1,13 @@
-<!-- README.md v1.8.4 | author: Peter | copyright (c) 2026 Peter
+<!-- README.md v1.8.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T14:30+08:00
-     updated: 2026-12-15T16:49:16+08:00
-     desc: 说明单行桌面组件的五键布局与旧组件缩放方式。 -->
+     updated: 2026-12-15T17:26:01+08:00
+     desc: 提供最新生产包和历史版本下载入口，展示封面式五键组件。 -->
 
 # PPlayer · 纯听
+
+**[下载最新版 Android 安装包（APK）](https://github.com/PeterChenJian/PPlayer/releases/latest/download/PPlayer.apk)** · [最新版本说明与校验值](https://github.com/PeterChenJian/PPlayer/releases/latest) · [历史版本](https://github.com/PeterChenJian/PPlayer/releases)
+
+也可以在 GitHub 的 Releases 页面打开标有 Latest 的版本，在 Assets 中选择 `PPlayer.apk`。安装前可用同页的 `SHA256SUMS.txt` 核对文件。
 
 **PPlayer** 的 **P** 代表 **Pure**，全称 **Pure Player**。
 
@@ -39,7 +43,7 @@ PPlayer 不收取下载费、订阅费或功能解锁费。播放本地文件不
 
 长按手机桌面空白处，在「小组件」中找到「纯听」或「PPlayer」，拖到桌面。支持快捷添加的启动器也可以在播放器底部点击版本号，选择「添加桌面组件」。
 
-组件默认占 4 × 1 格，显示当前曲目、播放位置和总时长。点唱片或曲名打开播放器。下方从左到右依次为上一首、后退 5 秒、播放或暂停、前进 5 秒、下一首。升级后若桌面仍保留两行空间，可长按组件缩小或重新添加。组件和应用共享同一条播放队列，重新启动后可以从上次的位置继续听。
+组件默认占 4 × 1 格，左侧优先显示本地音频内嵌封面，缺少封面时显示山水插画。点封面或曲名打开播放器。下方从左到右依次为上一首、后退 5 秒、播放或暂停、前进 5 秒、下一首。升级后若桌面仍保留两行空间，可长按组件缩小或重新添加。组件和应用共享同一条播放队列，重新启动后可以从上次的位置继续听。
 
 ## 安装与升级
 

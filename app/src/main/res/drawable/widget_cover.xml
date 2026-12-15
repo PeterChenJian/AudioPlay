@@ -1,0 +1,17 @@
+<!-- widget_cover.xml v1.8.5 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T17:18:06+08:00
+     updated: 2026-12-15T17:18:06+08:00
+     desc: 在没有内嵌封面时显示原创山水与落日，左侧圆角贴合组件。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="62dp" android:height="62dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#F4EBDD" android:pathData="M29,0H91Q100,0 100,9V91Q100,100 91,100H29Q0,100 0,71V29Q0,0 29,0Z"/>
+    <path android:fillColor="#DB7051" android:pathData="M61,17a10,10 0,1 0,0 20a10,10 0,1 0,0 -20"/>
+    <path android:fillColor="#CCD0C7" android:pathData="M0,43L17,33L31,42L40,39L63,52L100,32V68H0Z"/>
+    <path android:fillColor="#94A7A7" android:pathData="M0,50L10,46L26,53L34,52L50,59L70,53L77,47L85,49L100,39V73H0Z"/>
+    <path android:fillColor="#E3DCCF" android:pathData="M0,62H100V91Q100,100 91,100H29Q0,100 0,71Z"/>
+    <path android:fillColor="#496067" android:pathData="M0,47L11,52L27,55L46,64L18,65L0,70Z M100,50L89,52L75,63L59,67L100,68Z"/>
+    <path android:fillColor="#FAF2DF" android:pathData="M46,72H78L53,73Z M36,77H68L50,79Z M55,83H85L68,84Z"/>
+    <path android:fillColor="#20313E" android:pathData="M0,67L11,65L22,71L30,72L49,81L24,84L51,90L80,86L100,75V91Q100,100 91,100H29Q0,100 0,71Z"/>
+    <path android:strokeColor="#33404B" android:strokeWidth="1.3" android:pathData="M21,25Q25,24 27,27Q28,23 32,22 M33,18Q36,17 38,20Q40,17 42,17"/>
+</vector>

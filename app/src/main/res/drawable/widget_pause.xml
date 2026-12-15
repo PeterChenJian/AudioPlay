@@ -1,0 +1,11 @@
+<!-- widget_pause.xml v1.8.5 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T17:18:06+08:00
+     updated: 2026-12-15T17:18:06+08:00
+     desc: 用白色细圆环突出桌面组件的中央播控状态。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.4"
+        android:pathData="M16,1.5a14.5,14.5 0,1 0,0 29a14.5,14.5 0,1 0,0 -29" />
+    <path android:fillColor="#FFFFFF" android:pathData="M11,10h3.5v12H11z M17.5,10H21v12h-3.5z" />
+</vector>
