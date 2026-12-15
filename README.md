@@ -1,9 +1,11 @@
 <!-- README.md v1.9.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T14:30+08:00
-     updated: 2026-12-15T19:20:51+08:00
-     desc: 补充桌面和 Apple 客户端入口，区分 Android 下载与本地构建。 -->
+     updated: 2026-12-15T21:07:34+08:00
+     desc: 说明 PPlayer 非商业使用许可及商业授权渠道，区分软件和在线内容的权利。 -->
 
 # PPlayer · 纯听
+
+**[仅限非商业使用 · Noncommercial use only](LICENSE)**
 
 **[下载最新版 Android 安装包（APK）](https://github.com/PeterChenJian/PPlayer/releases/latest/download/PPlayer.apk)** · [最新版本说明与校验值](https://github.com/PeterChenJian/PPlayer/releases/latest) · [历史版本](https://github.com/PeterChenJian/PPlayer/releases)
 
@@ -61,6 +63,14 @@ PPlayer 的 Android 包名为 `net.tech30.pplayer`。首次安装此包时，系
 - 「加入全书」只添加章节目录。只有手动点击某一章的「缓存」才会为该章建立下载任务。没有整书缓存、批量缓存或批量重试入口。遇到临时网络故障时，任务可能自动重试同一章。
 - 播放时优先使用已缓存的章节。缓存列表支持暂停、继续和取消任务。要删除本地副本，请从书籍菜单选择「清除本书缓存」。
 - 关闭开关会停止在线播放和未完成的缓存任务，已保存的文件和书目仍会保留。需要清理时，建议先清除缓存再关闭开关。
+
+## 软件许可
+
+PPlayer 公开源码，个人聆听永久免费。根据 [PPlayer 非商业使用许可](LICENSE)，可为非商业目的学习、使用、修改和分享。分发时须保留版权声明和完整许可，并标明修改。
+
+**未经权利人事先书面授权，禁止商业使用。** 限制适用于原版、修改版及其中的代码或资源，包括转售、广告变现、收费服务、营利性业务运营和商业产品集成。商业授权请联系 [peter.chen@30tech.net](mailto:peter.chen@30tech.net)。
+
+第三方依赖、音频、封面和在线作品适用各自的许可及授权条件。
 
 ## 版权、法律责任与争议处理
 
