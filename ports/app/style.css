@@ -1,7 +1,7 @@
-/* ports/app/style.css v1.9.2 | author: Peter | copyright (c) 2026 Peter
+/* ports/app/style.css v1.9.3 | author: Peter | copyright (c) 2026 Peter
    created: 2026-12-15T19:20:51+08:00
-   updated: 2026-12-15T20:27:21+08:00
-   desc: 加大弹窗按钮、对齐工具栏，并在侧栏收起后限制频谱绘制区域。 */
+   updated: 2026-12-15T21:13:08+08:00
+   desc: 平板保留桌面双栏，手机按 Android 排列并在横屏时居中切页指示器。 */
 * {
   box-sizing: border-box;
 }
@@ -397,7 +397,7 @@ aside {
   font-size: 13px;
   padding: 14px 18px;
 }
-@media (width > 780px) {
+@media (width > 679px) {
   body.collapsed main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -742,7 +742,7 @@ input[type='checkbox'] {
   z-index: 5;
   pointer-events: none;
 }
-@media (max-width: 780px) {
+@media (max-width: 679px) {
   main {
     display: block;
   }
@@ -807,4 +807,121 @@ input[type='checkbox'] {
   header {
     height: 44px;
   }
+}
+
+/* 手机沿用 Android 的唱片红、深色底栏和双排播放键。 */
+body.phone {
+  --mint: #ff5457;
+  --quiet: #cac4d0;
+  background: #0f0d13;
+  color: #e6e1e5;
+}
+.phone header, .phone #album, .phone .times,
+.phone .switch svg, .phone .label > * {
+  display: none;
+}
+.phone main { display: block; }
+.phone .deck {
+  height: 100%;
+  padding: 0;
+  background: #0f0d13;
+}
+.phone #turntable { width: min(76cqw, 82cqh); }
+.phone #vinyl {
+  background: repeating-radial-gradient(circle, #141519 0 4px, #2c2d32 5px, #141519 6px 12px);
+  box-shadow: 0 0 9px 5px #36363d;
+}
+.phone .label {
+  inset: 34.5%;
+  box-shadow: inset 0 0 0 3px #bdae99;
+  background:
+    radial-gradient(circle, #151619 0 3%, transparent 4%),
+    linear-gradient(#89765f 0 0) center 42% / 70% 2px no-repeat,
+    linear-gradient(#89765f 0 0) 58% 65% / 38% 2px no-repeat,
+    linear-gradient(#89765f 0 0) 68% 76% / 25% 1px no-repeat,
+    linear-gradient(135deg,#f6efdb,#d4c6ad);
+}
+.phone .arm { height: 40%; right: 0; transform: rotate(38deg); }
+.phone.playing .arm { transform: rotate(51deg); }
+.phone .arm:after { border-bottom-color: white; }
+.phone .switch { background: none; padding: 0; margin: 0; gap: 0; }
+.phone .switch button {
+  width: 20px;
+  padding: 0;
+  height: 30px;
+  background: none;
+}
+.phone .switch button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #67666b;
+}
+.phone .switch button.active::before { background: white; }
+.phone .phone-base {
+  width: 100%;
+  background: #1d1b20;
+  padding: 16px 20px 10px;
+}
+.phone h1 { font-size: 18px; margin: 0 0 4px; }
+.phone #status { color: var(--quiet); font-size: 13px; }
+.phone-seek, .phone-bottom, .phone-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phone-seek {
+  height: 38px;
+  font-size: 11px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+.phone #progress { flex: 1; margin: 0; }
+.phone .controls { max-width: 460px; margin: auto; }
+.phone .controls button, .phone-bottom button { min-width: 44px; min-height: 44px; }
+.phone #toggle { width: 76px; height: 76px; color: white; box-shadow: none; }
+.phone-bottom { justify-content: space-evenly; margin-top: 4px; }
+.phone #about { color: #a5a0ab; font-size: 12px; }
+.phone aside {
+  display: none;
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  z-index: 3;
+  background: #141218;
+  border-radius: 18px 18px 0 0;
+}
+.phone.panel aside { display: flex; }
+.phone-heading { padding: 12px 16px 2px; }
+.phone-heading b { flex: 1; font-size: 18px; }
+.phone #close { display: flex; min-height: 44px; margin: 0; }
+.phone .tabs { padding: 4px 12px; }
+.phone .tabs button { flex: 1; background: none; }
+.phone-create { justify-self: start; color: var(--mint); }
+.phone .playlist-card {
+  background: #2b2930;
+  padding: 8px 14px;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+.phone .playlist-card .item { color: #e6e1e5; }
+.phone .playlist-card .num {
+  display: grid;
+  place-items: center;
+  background: #ffffff10;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  font-size: 17px;
+}
+.phone .access-switch[aria-checked=true] .access-track::before { background: white; }
+.phone footer button.accent { color: #260206 !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .phone .deck { display: grid; grid-template-columns: 41% 59%; grid-template-rows: 1fr 30px; }
+  .phone #stage { height: 100%; }
+  .phone .switch { justify-self: center; }
+  .phone .phone-base { grid-column: 2; grid-row: 1 / 3; min-width: 0; }
+  .phone #toggle { width: 58px; height: 58px; }
+  .phone .controls button { min-width: 32px; }
 }

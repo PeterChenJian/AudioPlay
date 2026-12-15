@@ -1,7 +1,7 @@
-// PlayerStage.kt v1.8.3 | author: Peter | copyright (c) 2026 Peter
+// PlayerStage.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T09:37:00+08:00
-// updated: 2026-12-15T16:46:52+08:00
-// desc: 绘制唱盘和频谱，暂停时按各列原高度线性回落。
+// updated: 2026-12-15T21:13:08+08:00
+// desc: 平板使用桌面唱盘与频谱切换器，手机保留圆点。
 
 package net.tech30.pplayer
 
@@ -25,6 +25,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     var onSwitch: (() -> Unit)? = null
     private var offset = if (spectrum) 1f else 0f
     private var animator: ValueAnimator? = null
+    private var downY = 0f
     private var down = 0f
     private var origin = 0f
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -55,6 +56,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
      * @return 是否消费事件，无异常
      */
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 animator?.cancel()
@@ -68,6 +70,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
             MotionEvent.ACTION_UP -> {
                 val dx = down - event.x
                 if (abs(dx) > max(slop * 2f, width * .12f)) settle(dx > 0)
+                else if (resources.configuration.smallestScreenWidthDp >= 600 && abs(dx) <= slop && abs(event.y-downY) <= slop) performClick()
                 else settle(spectrum)
             }
             MotionEvent.ACTION_CANCEL -> settle(spectrum)
@@ -75,10 +78,12 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
         return true
     }
 
-    /** 为无障碍点击提供切页操作。@return 已处理，无异常 */
+    /** 点击平板指示器选择对应页，其他点击切页。@return 已处理，无异常 */
     override fun performClick(): Boolean {
         super.performClick()
-        settle(!spectrum)
+        if (resources.configuration.smallestScreenWidthDp >= 600 && down in (width/2f-50*density)..(width/2f+50*density) && downY >= height-42*density)
+            settle(down > width/2f)
+        else settle(!spectrum)
         return true
     }
 
@@ -132,7 +137,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     }
 
     /**
-     * 绘制相邻两页和当前位置指示器。
+     * 绘制相邻两页，手机使用圆点，平板使用桌面唱盘与频谱图标。
      * @param canvas 舞台画布
      * @return Unit，无异常
      */
@@ -150,6 +155,29 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
             canvas.drawColor(0xff041414.toInt())
             drawSpectrum(canvas)
             canvas.restore()
+        }
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            val cx = width / 2f
+            val y = height - 21 * density
+            val radius = 16 * density
+            paint.color = 0xff0a0c10.toInt()
+            canvas.drawRoundRect(cx - 50*density, y-radius, cx+50*density, y+radius, radius, radius, paint)
+            paint.color = 0xff1d292e.toInt()
+            val active = cx + (offset*48-24)*density
+            canvas.drawRoundRect(active-22*density,y-13*density,active+22*density,y+13*density,radius,radius,paint)
+            paint.color = if (!spectrum) 0xff62ead5.toInt() else 0xffa3a6b0.toInt()
+            canvas.drawCircle(cx-24*density,y,7*density,paint)
+            paint.color = if (!spectrum) 0xff1d292e.toInt() else 0xff0a0c10.toInt()
+            canvas.drawCircle(cx-24*density,y,6*density,paint)
+            paint.color = if (!spectrum) 0xff62ead5.toInt() else 0xffa3a6b0.toInt()
+            canvas.drawCircle(cx-24*density,y,2*density,paint)
+            paint.color = if (spectrum) 0xff62ead5.toInt() else 0xffa3a6b0.toInt()
+            for (i in -2..2) {
+                val h = (7-2*abs(i))*density
+                val x = cx+(24+3*i)*density
+                canvas.drawRect(x-density*.65f,y-h,x+density*.65f,y+h,paint)
+            }
+            return
         }
         val y = height - 12 * density
         paint.color = 0x55ffffff

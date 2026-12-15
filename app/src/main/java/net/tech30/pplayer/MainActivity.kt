@@ -1,7 +1,7 @@
-// MainActivity.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 从新命名空间加载播放器界面、绑定类和桌面组件。
+// updated: 2026-12-15T21:13:08+08:00
+// desc: 在平板切换标签时保留侧栏并将授权开关显示在在线页。
 
 package net.tech30.pplayer
 
@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var playlistAdapter: PlaylistAdapter
     private lateinit var onlinePanel: OnlinePanel
 
+    private var tablet: TabletLayout? = null
     private var sheetOpen = false
     /** 抽屉当前停在第二层（曲目页）还是第一层（列表清单）。 */
     private var onTrackPage = false
@@ -94,7 +95,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** @param savedInstanceState 系统保存的页面状态 */
+    /** 初始化播放器并按最小宽度装配平板。@param savedInstanceState 系统页面状态 @return Unit，无额外异常。 */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -103,6 +104,19 @@ class MainActivity : Activity() {
         library = Library.get(this)
         wireControls()
         wireSheet()
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            tablet = TabletLayout(binding).also { it.install() }
+            binding.playlistButton.setOnClickListener {
+                if (sheetOpen) closeSheet() else {
+                    sheetOpen = true
+                    binding.scrim.visibility = View.VISIBLE
+                }
+            }
+            binding.localPlaylistTab.setOnClickListener { showTrackPage() }
+            sheetOpen = true
+            binding.scrim.visibility = View.VISIBLE
+            showTrackPage()
+        }
         renderState()
         serviceBound = bindService(Intent(this, PlaybackService::class.java), playbackConnection, Context.BIND_AUTO_CREATE)
     }
@@ -203,7 +217,12 @@ class MainActivity : Activity() {
         val service = playback
         val track = service?.currentTrack
         binding.titleText.text = if (track == null) getString(R.string.app_name)
+        else if (tablet != null) track.displayTitle(this)
         else getString(R.string.track_index_format, service.queue.index + 1, service.queue.size, track.displayTitle(this))
+        if (service != null && track != null) {
+            tablet?.update(if (track.online != null) getString(R.string.online_stories) else library.current.displayName(this),
+                service.queue.index + 1, service.queue.size)
+        }
         binding.seekBar.max = playback?.durationMs ?: 0
         onlinePanel.updatePlaying(track?.online?.bookId, track?.takeIf { it.online != null }?.key)
         if (!seeking) binding.seekBar.progress = playback?.positionMs ?: 0
@@ -267,7 +286,7 @@ class MainActivity : Activity() {
     private fun renderStatus(positionMs: Int = playback?.positionMs ?: 0) {
         val duration = playback?.durationMs ?: 0
         lastRenderedPositionMs = positionMs
-        binding.statusText.text = getString(
+        binding.statusText.text = if (tablet != null) getString(repeatModeLabel()) else getString(
             R.string.status_format,
             formatTime(positionMs),
             formatTime(duration),
@@ -275,7 +294,7 @@ class MainActivity : Activity() {
         )
         // 进度条两端的时间：右侧显示剩余秒数（带负号），比总时长更能看出还剩多少
         binding.elapsedText.text = formatTime(positionMs)
-        binding.remainingText.text = if (duration > 0) {
+        binding.remainingText.text = if (tablet != null) formatTime(duration) else if (duration > 0) {
             "-${formatTime(duration - positionMs)}"
         } else {
             getString(R.string.status_default_time)
@@ -365,7 +384,7 @@ class MainActivity : Activity() {
         onlinePanel = OnlinePanel(this, play = { tracks, position ->
             val service = playback
             if (service != null && position in tracks.indices) {
-                closeSheet()
+                if (tablet == null) closeSheet()
                 service.load(tracks, position, autoplay = true)
                 true
             } else false
@@ -393,7 +412,7 @@ class MainActivity : Activity() {
                 binding.storySwitch.isChecked = false
                 onlinePanel.disable()
                 if (playback?.currentTrack?.online != null) loadQueue(0, false)
-                showPickerPage()
+                if (tablet == null) showPickerPage() else showTrackPage()
             } else showOnlinePage()
         }
 
@@ -411,7 +430,7 @@ class MainActivity : Activity() {
             // 取曲一律用 parent.getItemAtPosition：它来自 ListView 实际渲染的那一行，
             // 不会因队列快照与列表视图短暂不同步而播到隔壁的歌。
             val track = parent.getItemAtPosition(position) as? Track ?: return@setOnItemClickListener
-            closeSheet()
+            if (tablet == null) closeSheet()
             val service = playback ?: return@setOnItemClickListener
             val tracks = library.current.sortedTracks()
             val index = tracks.indexOfFirst { it.key == track.key }
@@ -451,6 +470,7 @@ class MainActivity : Activity() {
         if (playback?.currentTrack?.online != null || onOnlinePage) showOnlinePage() else showPickerPage()
     }
 
+    /** 隐藏列表并退出编辑态。@return Unit，无异常。 */
     private fun closeSheet() {
         sheetOpen = false
         binding.scrim.visibility = View.GONE
@@ -461,7 +481,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 第一层：播放列表清单。 */
+    /** 展示播放列表清单。@return Unit，无额外异常。 */
     private fun showPickerPage() {
         onTrackPage = false
         onOnlinePage = false
@@ -486,7 +506,7 @@ class MainActivity : Activity() {
         }
         onOnlinePage = true
         onTrackPage = false
-        binding.pickerHeader.visibility = View.VISIBLE
+        binding.pickerHeader.visibility = if (tablet == null) View.VISIBLE else View.GONE
         binding.trackHeader.visibility = View.GONE
         binding.playlistTabs.visibility = View.VISIBLE
         binding.playlistPickerPage.visibility = View.GONE
@@ -496,10 +516,20 @@ class MainActivity : Activity() {
         onlinePanel.open()
     }
 
-    /** 高亮当前标签。 */
+    /** 标记所选标签并同步平板授权开关。@return Unit，无异常。 */
     private fun renderTabs() {
         val selected = resources.getColor(R.color.accent, theme)
         val unselected = resources.getColor(R.color.text_secondary, theme)
+        if (tablet != null) {
+            binding.storySwitch.visibility = if (onOnlinePage) View.VISIBLE else View.GONE
+            for (tab in listOf(binding.localPlaylistTab, binding.onlinePlaylistTab)) {
+                val active = (tab === binding.onlinePlaylistTab) == onOnlinePage
+                tab.background = if (active) android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(0xff1d262c.toInt())
+                } else null
+            }
+        }
         binding.localPlaylistTab.setTextColor(if (onOnlinePage) unselected else selected)
         binding.onlinePlaylistTab.setTextColor(if (onOnlinePage) selected else unselected)
         binding.localPlaylistTab.isSelected = !onOnlinePage
@@ -510,14 +540,18 @@ class MainActivity : Activity() {
     private fun showTrackPage() {
         onTrackPage = true
         onOnlinePage = false
-        binding.playlistTabs.visibility = View.GONE
+        binding.playlistTabs.visibility = if (tablet == null) View.GONE else View.VISIBLE
+        renderTabs()
         binding.onlinePlaylistPage.visibility = View.GONE
         binding.pickerHeader.visibility = View.GONE
         binding.trackHeader.visibility = View.VISIBLE
         binding.playlistPickerPage.visibility = View.GONE
         binding.trackPage.visibility = View.VISIBLE
-        binding.trackHeaderTitle.text = library.current.displayName(this)
-        refreshSheet()
+        binding.trackHeaderTitle.text = library.current.displayName(this) + if (tablet == null) "" else "    ▾"
+        if (tablet == null) refreshSheet() else {
+            trackAdapter.setItems(library.current.sortedTracks(), playingKey())
+            renderEmptyState()
+        }
         renderEditActions(trackAdapter.checkedCount)
     }
 
@@ -527,8 +561,9 @@ class MainActivity : Activity() {
         showTrackPage()
     }
 
-    /** 「选播放列表」页：竖向卡片，列表再多也只是往下滚。 */
+    /** 同步列表清单及平板选择器。@return Unit，无异常。 */
     private fun renderPlaylists() {
+        if (tablet != null) binding.trackHeaderTitle.text = library.current.displayName(this) + "    ▾"
         playlistAdapter.setItems(library.playlists, library.currentId, playingPlaylistId())
         val empty = library.playlists.isEmpty()
         binding.playlistList.visibility = if (empty) View.GONE else View.VISIBLE
@@ -539,8 +574,10 @@ class MainActivity : Activity() {
     private fun playingPlaylistId(): String? =
         playingKey()?.let { key -> library.playlists.firstOrNull { m -> m.tracks.any { it.key == key } }?.id }
 
+    /** 切换当前列表并刷新平板标题。@param id 列表标识 @return Unit，无异常。 */
     private fun switchPlaylist(id: String) {
         library.select(id)
+        if (tablet != null) showTrackPage()
         renderPlaylists()
         loadQueue(startAt = 0, autoplay = false)
         renderEmptyState()
@@ -718,10 +755,11 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 空列表引导。必须在「打开抽屉 / 切列表 / 增删曲目」后各调一次 ——
+     * 空列表引导及平板曲目计数。返回 Unit，无异常。必须在「打开抽屉 / 切列表 / 增删曲目」后各调一次 ——
      * 只在编辑态里刷会导致新建的空列表显示成一片纯黑，看不出该点哪里。
      */
     private fun renderEmptyState() {
+        if (tablet != null) binding.sheetStatusText.text = getString(R.string.tracks_count_format, library.current.tracks.size)
         val empty = library.current.tracks.isEmpty()
         binding.emptyText.visibility = if (empty) View.VISIBLE else View.GONE
         binding.trackList.visibility = if (empty) View.GONE else View.VISIBLE
@@ -871,13 +909,13 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /** 抽屉打开时，返回键先关抽屉而不是直接退出应用。 */
+    /** 按设备层级处理返回键。@return Unit，无异常。 */
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
             !sheetOpen -> super.onBackPressed()
             onOnlinePage -> if (!onlinePanel.back()) closeSheet()
-            onTrackPage -> showPickerPage()
+            onTrackPage -> if (tablet == null) showPickerPage() else closeSheet()
             else -> closeSheet()
         }
     }

@@ -1,7 +1,7 @@
-// ports/app/player.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:27:21+08:00
-// desc: 同步不同窗口宽度下的侧栏开合状态，并在关于弹窗显示应用描述。
+// updated: 2026-12-15T20:55:46+08:00
+// desc: 按设备安排控件，手机使用序号、剩余时间及两排播控，平板保留双栏。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one']
@@ -23,7 +23,7 @@ let levels = Array(18).fill(0),
 const clock = (n) =>
   String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 const info = CONFIG.info
-/** Bind translated accessibility labels to symbol buttons. @returns {void} @throws None. */
+/** Bind accessible labels and device-specific version and navigation text. @returns {void} @throws None. */
 function translate() {
   document.documentElement.lang = locale()
   for (const b of document.querySelectorAll('[data-t]')) b.textContent = t(b.dataset.t)
@@ -45,24 +45,30 @@ function translate() {
   $('lang').replaceChildren(...langs.map(([key, label]) => new Option(label, key)))
   $('lang').value = db.lang
   $('lang').title = t('language')
-  $('about').textContent = 'v' + info.version
+  $('about').textContent = phone ? t('version_footer', info.version) : 'v' + info.version
+  if (phone) {
+    $('close').textContent = t('back')
+    $('local').textContent = t('online_local_tab')
+    $('phone-heading').textContent = t('playlist')
+  }
   refresh()
   renderList()
 }
-/** Refresh elapsed time and periodically checkpoint the cursor. @param {boolean} force Persist immediately. @returns {void} @throws DOMException if storage is full. */
+/** Show remaining time on phones and checkpoint playback. @param {boolean} force Persist immediately. @returns {void} @throws DOMException if storage is full. */
 function progress(force = false) {
   $('progress').max = duration || 1
   $('progress').value = position
   $('progress').disabled = !duration
   $('elapsed').textContent = clock(position)
-  $('length').textContent = clock(duration)
+  $('length').textContent = phone ? '-' + clock(Math.max(0, duration - position)) : clock(duration)
+  if (phone) $('status').textContent = t('status_format', clock(position), clock(duration), t(repeatKeys[db.repeat]))
   db.pos = position
   if (force || Date.now() - lastWrite > 1500) {
     lastWrite = Date.now()
     save()
   }
 }
-/** Synchronize player chrome, keyboard media metadata and the widget. @returns {void} @throws None. */
+/** Render the indexed phone title, media metadata and widget state. @returns {void} @throws None. */
 function refresh() {
   const track = current(),
     name = track ? titleOf(track) : t('empty_list_cannot_play'),
@@ -70,7 +76,7 @@ function refresh() {
   const album =
     db.list === 'online' ? t('online_stories') : listName(db.lists.find((l) => l.id === db.list))
   $('album').textContent = album + '   ·   ' + Math.max(0, list.indexOf(track) + 1) + ' / ' + list.length
-  $('current').textContent = name
+  $('current').textContent = phone && track ? t('track_index_format', list.indexOf(track) + 1, list.length, name) : name
   $('current').title = name
   $('status').textContent = t(repeatKeys[db.repeat])
   $('loop').className = db.repeat === 0 ? '' : db.repeat === 2 ? 'active one' : 'active'
@@ -266,7 +272,7 @@ function command(key) {
     save()
     refresh()
   } else if (key === 'queue') {
-    if (matchMedia('(max-width: 780px)').matches) return panel(db.list === 'online' ? 'stories' : 'local')
+    if (overlay()) return panel(db.list === 'online' ? 'stories' : 'local')
     document.body.classList.toggle('collapsed')
   }
 }
@@ -294,8 +300,31 @@ function nativeEvent(e) {
   stateChanged(!!e.playing)
   progress()
 }
-/** Restore playback and bind sidebar visibility and build metadata to the UI. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
+/**
+ * Arrange the existing controls like the native Android handset without duplicating playback state.
+ * @returns {void} Uses the same input elements and listeners. @throws None.
+ */
+function usePhoneLayout() {
+  phone = true
+  document.body.classList.add('phone')
+  document.body.classList.remove('collapsed', 'panel')
+  const heading = el('div', 'phone-heading')
+  const title = el('b')
+  title.id = 'phone-heading'
+  heading.append(title, $('lang'), $('close'))
+  $('library').prepend(heading)
+  const base = el('div', 'phone-base')
+  const seekRow = el('div', 'phone-seek')
+  seekRow.append($('elapsed'), $('progress'), $('length'))
+  const bottom = el('div', 'phone-bottom')
+  bottom.append($('rewind'), $('about'), $('forward'))
+  base.append($('current'), $('status'), seekRow, document.querySelector('.controls'), bottom)
+  document.querySelector('.deck').append(base)
+}
+
+/** Select the device layout before restoring playback and binding navigation. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
 async function boot() {
+  if (window.pplayerDevice === 'phone') usePhoneLayout()
   host.listen(nativeEvent)
   await host.call('online', { enabled: db.consent })
   cached = new Set(await host.call('cached'))
@@ -312,16 +341,19 @@ async function boot() {
   $('local').onclick = () => panel('local')
   $('stories').onclick = () => panel('stories')
   $('panel').onclick = () => panel(tab)
-  const narrow = matchMedia('(max-width: 780px)')
+  const narrow = compact
   /** Sync the list button with the visible panel. @returns {void} @throws None. */
   const syncPanel = () => {
     const classes = document.body.classList
-    $('queue').setAttribute('aria-expanded', String(narrow.matches ? classes.contains('panel') : !classes.contains('collapsed')))
+    $('queue').setAttribute('aria-expanded', String(overlay() ? classes.contains('panel') : !classes.contains('collapsed')))
   }
   narrow.addEventListener('change', syncPanel)
   new MutationObserver(syncPanel).observe(document.body, { attributes: true, attributeFilter: ['class'] })
   syncPanel()
-  $('close').onclick = () => document.body.classList.remove('panel')
+  $('close').onclick = () => {
+    if (phone && tab === 'local' && !picking) panel('local')
+    else document.body.classList.remove('panel')
+  }
   $('lang').onchange = (e) => {
     db.lang = e.target.value
     save()

@@ -1,10 +1,16 @@
-<!-- ports/README.md v1.9.0 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/README.md v1.9.3 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-15T20:12:29+08:00
-     desc: 说明 Ubuntu 菜单入口的权限修复、升级方式与打包检查。 -->
+     updated: 2026-12-15T21:13:08+08:00
+     desc: 记录两类设备的布局规则与窄窗口行为。 -->
 # PPlayer 桌面及 Apple 客户端
 
 桌面版通过 Electron 提供本地窗口与系统选取器。iPhone 和 iPad 使用 UIKit、WKWebView、AVPlayer 及 WidgetKit。构建脚本从项目根目录的 `version.properties` 读取版本和作者，并从 Android 资源生成七种语言、使用条款、封面及示例音频。程序启动无需连接开发服务器。
+
+## 设备布局
+
+Windows、Ubuntu、macOS、iPad 和 Android 平板使用深色双栏、薄荷绿播放键和单排七键。列表键收起或恢复侧栏。桌面及 iPad 在窗口不足 680 CSS 像素时改用覆盖式列表。Android 使用系统最小宽度 600 dp 作为平板布局的分界。
+
+Android 手机与 iPhone 使用米色唱片纸标、红色播放键和两排控制。下排为后退五秒、版本和前进五秒。列表先展示播放列表卡片，进入后管理曲目。iPhone 按设备类型选择布局，横屏也保留手机控制方式。
 
 ## 安装和使用
 

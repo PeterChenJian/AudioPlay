@@ -1,7 +1,7 @@
-// VinylView.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// VinylView.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 黑胶唱盘自绘 View：盘面位图、按真实圆心旋转、唱针抖动，迁入 PPlayer 包。
+// updated: 2026-12-15T21:13:08+08:00
+// desc: 按可用高度约束唱片和唱臂，并为平板绘制桌面版薄荷绿纸标。
 
 package net.tech30.pplayer
 
@@ -151,7 +151,10 @@ class VinylView @JvmOverloads constructor(
     }
 
     /**
-     * 一次性算好整机几何（纯算术，无迭代）。
+     * 计算完整唱片和唱臂的共同可见范围。
+     * @param widthPx 舞台宽度
+     * @param heightPx 舞台高度
+     * @return Unit，无异常，尺寸不足时清空画面。
      *
      * 盘心**严格居中**：旋转的视觉轴心与几何轴心必然重合（之前的左移+下移
      * 正是「圆盘不在中心」的来源）。唱臂座放在盘心右上方 [PIVOT_ANGLE_DEG]
@@ -181,7 +184,8 @@ class VinylView @JvmOverloads constructor(
 
         val candidates = mutableListOf(
             halfW,                                        // 盘左右边界
-            (halfH - base) / -dirY,                       // 唱臂座上边界（dirY 为负）
+            halfH,
+            (halfH - base) / (-dirY * PIVOT_DISTANCE_RATIO),                       // 唱臂座上边界（dirY 为负）
             ((halfW - base) / dirX) * PIVOT_INNER_FRACTION, // 唱针外摆余量
         )
 
@@ -276,10 +280,31 @@ class VinylView @JvmOverloads constructor(
 
     /**
      * 中心标贴：复古厂牌纸标 —— 暖米底 + 顶部厂牌弧带 + 偏置文字位。
-     * 刻意避免任何「同心圆套黑点」的结构（那就是眼睛感的来源）：
+     * @param c 盘面画布
+     * @param cx 圆心横坐标
+     * @param cy 圆心纵坐标
+     * @param labelR 纸标半径
+     * @param discR 唱片半径
+     * @return Unit，无异常。
      * 只保留一条非对称的水平分割线，轴孔做得极小且不带亮边。
      */
     private fun bakeLabel(c: Canvas, cx: Float, cy: Float, labelR: Float, discR: Float) {
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            val radius = discR * 0.39f
+            val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+            ink.shader = LinearGradient(cx, cy-radius, cx, cy+radius, 0xff8ffae3.toInt(), 0xff2db6af.toInt(), Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, radius, ink)
+            ink.shader = null
+            ink.color = 0xff082526.toInt()
+            ink.textAlign = Paint.Align.CENTER
+            ink.textSize = radius * 0.3f
+            ink.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD_ITALIC)
+            c.drawText("PURE", cx, cy-radius*0.42f, ink)
+            ink.textSize = radius * 0.13f
+            ink.typeface = android.graphics.Typeface.DEFAULT
+            c.drawText("STEREO · 33⅓", cx, cy+radius*0.6f, ink)
+            return
+        }
         fillPaint.shader = LinearGradient(
             cx - labelR, cy - labelR * 0.4f, cx + labelR, cy + labelR,
             intArrayOf(LABEL_TOP, LABEL_MID, LABEL_BOTTOM),

@@ -1,7 +1,7 @@
-// TrackAdapter.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// TrackAdapter.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 渲染曲目和缓存状态，并根据应用语言显示内置曲名，迁入 PPlayer 包。
+// updated: 2026-12-15T21:13:08+08:00
+// desc: 平板显示与桌面相同的曲目序号和当前曲目高亮。
 
 package net.tech30.pplayer
 
@@ -66,7 +66,7 @@ class TrackAdapter(private val context: Context) : BaseAdapter() {
     override fun isEnabled(position: Int): Boolean = !editMode || true
 
     /**
-     * 渲染曲目标题、播放标记、选择框以及在线章节的缓存状态。
+     * 渲染曲目和缓存状态，平板额外显示桌面序号和当前曲目高亮。
      *
      * @param position 行号
      * @param convertView 复用视图，可能为 null 或布局不符
@@ -99,6 +99,26 @@ class TrackAdapter(private val context: Context) : BaseAdapter() {
         title.alpha = if (disabled) 0.4f else 1f
         subtitle.alpha = if (disabled) 0.55f else 1f
         badge.visibility = if (track.key == playingKey) View.VISIBLE else View.INVISIBLE
+        if (context.resources.configuration.smallestScreenWidthDp >= 600 && online == null) {
+            val selected = track.key == playingKey
+            val tint = if (selected) 0xff62ead5.toInt() else 0xfff6f7fa.toInt()
+            title.setTextColor(tint)
+            badge.visibility = View.GONE
+            val row = view as android.widget.LinearLayout
+            val number = row.tag as? TextView ?: TextView(context).also {
+                row.tag = it
+                row.addView(it, 0, android.widget.LinearLayout.LayoutParams(
+                    (32 * context.resources.displayMetrics.density).toInt(), -2))
+            }
+            number.visibility = if (editMode) View.GONE else View.VISIBLE
+            number.textSize = 12f
+            number.text = if (selected) "▸" else (position + 1).toString().padStart(2, '0')
+            number.setTextColor(if (selected) tint else 0xffa3a6b0.toInt())
+            row.background = if (selected) android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 12 * context.resources.displayMetrics.density
+                setColor(0xff1d262c.toInt())
+            } else null
+        }
         val showSlot = online != null && onCacheClick != null
         view.findViewById<View>(R.id.trackCacheSlot).visibility = if (showSlot) View.VISIBLE else View.GONE
         cacheButton.setOnClickListener(if (showSlot) View.OnClickListener { onCacheClick?.invoke(track) } else null)

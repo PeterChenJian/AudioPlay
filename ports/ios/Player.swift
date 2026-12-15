@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 将共享界面接到 iOS 文件选择、后台播放、锁屏控制和桌面组件。
+// updated: 2026-12-15T20:55:46+08:00
+// desc: 按设备类型指定 iPhone 或 iPad 界面，避免旋转时误切换。
 
 import UIKit
 import WebKit
@@ -62,11 +62,14 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
     private var coverTask: Task<Void, Never>?
     private var itemStatus: NSKeyValueObservation?
 
-    /// Loads bundled local resources and registers background media handlers.
+    /// Selects the interface by device family before loading playback controls.
     /// - Returns: Void. Does not throw. Missing bundle resources are build errors.
     override func viewDidLoad() {
         super.viewDidLoad()
         let config = WKWebViewConfiguration()
+        let family = UIDevice.current.userInterfaceIdiom == .phone ? "phone" : "tablet"
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.pplayerDevice = '\(family)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "player")
         browser = WKWebView(frame: view.bounds, configuration: config)
         browser.navigationDelegate = self

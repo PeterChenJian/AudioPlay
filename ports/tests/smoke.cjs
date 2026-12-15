@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.2 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:27:21+08:00
-// desc: 验证弹窗、列表收放、窄屏导入和频谱边界，防止遮住播放器控件。
+// updated: 2026-12-15T20:55:46+08:00
+// desc: 实测平板竖屏双栏和手机横竖屏两排播控及列表导航。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict')
 /** Wait for the renderer. @param {number} n Milliseconds. @returns {Promise<void>} Timer. @throws None. */
 const delay = (n) => new Promise((r) => setTimeout(r, n))
 /**
- * Exercise real audio, persistent state and mini controls in an isolated profile.
+ * Exercise playback, tablet columns and both phone orientations in an isolated profile.
  * @param {Electron.BrowserWindow} win Test window.
  * @param {Function} mini Mini window accessor.
  * @param {Electron.App} app Test runtime.
@@ -175,6 +175,26 @@ module.exports = async function smoke(win, mini, app, native) {
     await wait("!playing && !db.consent && db.list==='demo'")
     await assert.rejects(native.page({ path: '/' }))
     global.fetch = oldFetch
+    win.setSize(768, 1024)
+    await delay(350)
+    await run("panel('local');db.eq=false;refresh()")
+    await wait("$('library').offsetWidth > 0 && $('library').offsetWidth < innerWidth")
+    await snap('tablet')
+    win.setMinimumSize(300, 300)
+    win.setSize(390, 844)
+    await delay(350)
+    await run("usePhoneLayout();translate()")
+    await snap('handset')
+    await run("$('queue').click()")
+    await wait("!!document.querySelector('.playlist-card')")
+    await snap('handset-list')
+    await run("document.querySelector('.playlist-card .item').click()")
+    await wait("!!document.querySelector('.library-actions')")
+    await run("$('close').click();$('close').click()")
+    win.setSize(844, 390)
+    await delay(350)
+    await wait("!$('library').offsetWidth && $('queue').offsetWidth>0")
+    await snap('handset-landscape')
     console.log(
       'PASS local import, deduplication, offline catalogue fixtures, restricted chapter, manual cache, opt-out',
     )

@@ -1,10 +1,15 @@
-// ports/app/library.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.3 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:27:21+08:00
-// desc: 分组列表和导入操作，打开列表时兼容桌面侧栏及窄屏面板。
+// updated: 2026-12-15T20:55:46+08:00
+// desc: 手机先显示列表卡片再进入曲目，桌面和平板保留侧栏管理。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
+const compact = matchMedia('(max-width: 679px)')
+let phone = false
+let picking = true
+/** Determine whether the playlist overlays playback. @returns {boolean} Overlay state. @throws None. */
+const overlay = () => phone || compact.matches
 const apple = window.webkit?.messageHandlers?.player
 const host = window.playerHost || {
   call: (action, data = {}) => apple.postMessage(JSON.parse(JSON.stringify({ action, data }))),
@@ -187,7 +192,7 @@ function reconcile() {
     refresh()
   }
 }
-/** Group list management above import and sorting for the selected playlist. @returns {void} @throws None. */
+/** Present phone playlist cards before the track view and keep desktop tools inline. @returns {void} @throws None. */
 function localView() {
   const l = currentList(),
     tools = $('tools'),
@@ -213,6 +218,7 @@ function localView() {
         if (name) {
           db.view = crypto.randomUUID()
           db.lists.push({ id: db.view, name, tracks: [] })
+          picking = false
           editing = false
           selected.clear()
           save()
@@ -228,6 +234,25 @@ function localView() {
     }),
   )
   const [picker, create, edit] = menu.children
+  if (phone && picking) {
+    create.append(t('new_playlist'))
+    create.className = 'phone-create'
+    tools.append(create)
+    db.lists.forEach((list, i) => {
+      const entry = row(listName(list), t('playlist_tracks_format', list.tracks.length), () => {
+        db.view = list.id
+        editing = false
+        selected.clear()
+        picking = false
+        save()
+        renderList()
+      }, i, list.id === db.list)
+      entry.classList.add('playlist-card')
+      entry.firstChild.textContent = Array.from(listName(list))[0]
+      if (list.id === db.list) entry.append(el('span', '', '✓'))
+    })
+    return
+  }
   picker.setAttribute('aria-label', t('playlist'))
   const listField = el('div', 'library-field')
   listField.innerHTML = icon('playlist')
@@ -345,11 +370,12 @@ function renderList() {
   else storyView()
   $('rows').scrollTop = pos
 }
-/** Reveal a library section, including after desktop collapse. @param {string} next Section key. @returns {void} @throws None. */
+/** Open the phone picker or reveal the desktop sidebar. @param {string} next Section key. @returns {void} @throws None. */
 function panel(next) {
+  if (phone && next === 'local') picking = true
   tab = next
   document.body.classList.remove('collapsed')
-  document.body.classList.toggle('panel', matchMedia('(max-width: 780px)').matches)
+  document.body.classList.toggle('panel', overlay())
   $('rows').scrollTop = 0
   renderList()
 }
