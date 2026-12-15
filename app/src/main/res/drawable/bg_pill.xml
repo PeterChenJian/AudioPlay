@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/drawable/bg_pill.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T13:28+08:00
+     desc: 形状背景（圆角/底色）资源；本轮 M3 视觉重做时调整过，补文件头以满足共识 2.2。 -->
+
+<!-- M3 corner-full：胶囊 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/pill_background" />
+    <corners android:radius="9999dp" />
+</shape>

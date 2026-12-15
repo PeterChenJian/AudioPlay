@@ -1,0 +1,13 @@
+<!-- app/src/material/res/values/themes.xml v1.0.1 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T14:52:46+08:00
+     desc: material 风味的 Material3 主题；统一 AudioPlay 命名。 -->
+<resources>
+    <!-- Material3 风味：需要 material/appcompat 依赖，仅 Gradle 链路构建 -->
+    <style name="Theme.AudioPlay" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="android:windowBackground">@color/stage_background</item>
+        <item name="android:statusBarColor">@color/stage_background</item>
+    </style>
+</resources>

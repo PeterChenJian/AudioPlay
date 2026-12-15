@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# scripts/verify-apk.sh v1.5.1 | author: Peter | copyright (c) 2026 Peter
+# created: 2026-12-13T15:00+08:00
+# updated: 2026-12-15T10:06:17+08:00
+# desc: 从当前版本目录选择最新安装包，核验签名、内容及元数据。
+# 产物验收：签名 / 清单 / dex 完整性 / 资源引用闭合。全部只读，不改动任何文件。
+set -uo pipefail
+
+SDK="${ANDROID_HOME:-$HOME/android-sdk}"
+BT="$SDK/build-tools/34.0.0"
+# dexdump 是 shell 包装脚本，内部调用 java；PATH 里必须有 JDK，
+# 否则它静默失败、类检查全部误报 FAIL。
+export PATH="${JAVA_HOME:-$HOME/tools/jdk-17}/bin:$BT:$PATH"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+META="$REPO_ROOT/version.properties"
+APP_NAME="$(sed -n 's/^app\.name=//p' "$META")"
+APP_ID="$(sed -n 's/^app\.applicationId=//p' "$META")"
+APP_VERSION="$(sed -n 's/^app\.version=//p' "$META")"
+REPO_DEFAULT="$REPO_ROOT/app/build-manual/$APP_VERSION"
+# 不传参数时取该目录下最新的 APK（文件名含版本号，会随版本变化，不能写死）。
+APK="${1:-$(ls -t "$REPO_DEFAULT/$APP_NAME"-*.apk 2>/dev/null | head -1)}"
+
+pass=0; fail=0
+ok()   { printf '  \033[32mPASS\033[0m %s\n' "$*"; pass=$((pass+1)); }
+bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; fail=$((fail+1)); }
+
+echo "== APK: $APK"
+[ -f "$APK" ] || { echo "文件不存在"; exit 1; }
+
+echo "== 签名"
+if "$BT/apksigner" verify "$APK" >/dev/null 2>&1; then ok "v1/v2/v3 签名校验通过"; else bad "签名校验失败"; fi
+
+echo "== 清单"
+BADGING="$("$BT/aapt2" dump badging "$APK" 2>/dev/null)"
+echo "$BADGING" | grep -Fq "package: name='$APP_ID'" && ok "包名正确" || bad "包名异常"
+echo "$BADGING" | grep -Fq "launchable-activity: name='$APP_ID.MainActivity'" \
+  && ok "启动 Activity 已声明" || bad "缺少 launcher Activity"
+echo "$BADGING" | grep -Fq "application-label:'$APP_NAME'" && ok "应用名正确" || bad "应用名异常"
+
+echo "== 内容"
+for f in classes.dex resources.arsc AndroidManifest.xml res/raw/track_one.wav; do
+  unzip -l "$APK" 2>/dev/null | grep -q " $f\$" && ok "含 $f" || bad "缺 $f"
+done
+
+echo "== dex"
+rm -rf /tmp/verify-dex && mkdir -p /tmp/verify-dex
+unzip -o -q "$APK" classes.dex -d /tmp/verify-dex || { bad "classes.dex 解包失败"; }
+# dexdump 只跑一次并落盘：多次 `dexdump | grep -q` 会让 grep 提前关闭管道，
+# dexdump 收到 SIGPIPE 后输出不确定，导致类检查偶发误报 FAIL。
+DEXDUMP_OUT=/tmp/verify-dex/dexdump.txt
+"$BT/dexdump" /tmp/verify-dex/classes.dex > "$DEXDUMP_OUT" 2>/dev/null
+
+DEX_CLASSES=$(grep -c "Class descriptor" "$DEXDUMP_OUT")
+[ "${DEX_CLASSES:-0}" -gt 500 ] && ok "dex 类数 $DEX_CLASSES（含 kotlin-stdlib）" || bad "dex 类数异常: $DEX_CLASSES"
+if grep -qE "Landroidx/|Lcom/google/android/material" "$DEXDUMP_OUT"; then
+  bad "dex 内仍有 AndroidX 引用（离线链路应零依赖）"
+else
+  ok "零 AndroidX 引用"
+fi
+for c in MainActivity VinylView AudioPlay Library Queue AudioIndex TrackAdapter PlaybackService OnlinePanel Ting55 databinding/ActivityMainBinding; do
+  grep -Fq "L${APP_ID//./\/}/$c;" "$DEXDUMP_OUT" && ok "含 $c" || bad "缺 $c"
+done
+
+echo "== 资源引用闭合"
+python3 - "$APK" <<'PY'
+import glob, re, subprocess, sys
+import os
+sdk = os.environ.get("ANDROID_HOME", os.path.expanduser("~/android-sdk"))
+aapt2 = os.path.join(sdk, "build-tools", "34.0.0", "aapt2")
+out = subprocess.run([aapt2, "dump", "resources", sys.argv[1]], capture_output=True, text=True).stdout
+defined = set(re.findall(r"resource\s+0x[0-9a-f]+\s+([\w.-]+/[\w.]+)", out))
+src = "".join(open(f, encoding="utf-8").read() for f in glob.glob("app/src/main/java/**/*.kt", recursive=True))
+refs = {f"{t}/{n}" for t, n in re.findall(r"(?<!android\.)\bR\.(raw|string|drawable|layout|mipmap|color|style|plurals)\.(\w+)", src)}
+missing = sorted(r for r in refs if r not in defined)
+print(f"  {'\033[32mPASS\033[0m' if not missing else '\033[31mFAIL\033[0m'} 源码引用 {len(refs)} 项资源，未定义: {missing or '无'}")
+sys.exit(1 if missing else 0)
+PY
+[ $? -eq 0 ] && pass=$((pass+1)) || fail=$((fail+1))
+
+echo "== 版本元数据三处一致（全局共识 2.4）"
+BUILDINFO="${APK%.apk}-BUILD_INFO.txt"
+if [ ! -f "$META" ]; then
+  bad "缺少版本源 version.properties"
+elif [ ! -f "$BUILDINFO" ]; then
+  bad "构件旁缺少 BUILD_INFO.txt（构建未落清单）"
+else
+  src_ver="$(sed -n 's|^app.version=||p' "$META" | head -1)"
+  list_ver="$(sed -n 's|^version=||p' "$BUILDINFO" | head -1)"
+  apk_ver="$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)"
+  [ "$src_ver" = "$list_ver" ] && ok "version.properties($src_ver) == BUILD_INFO.txt($list_ver)" \
+    || bad "版本源 $src_ver 与清单 $list_ver 不一致"
+  [ "$src_ver" = "$apk_ver" ] && ok "APK versionName == $apk_ver" || bad "APK versionName=$apk_ver != $src_ver"
+  fname="$(basename "$APK")"
+  case "$fname" in
+    *"$src_ver"*) ok "文件名含版本号（$fname）" ;;
+    *) bad "文件名未带版本号: $fname" ;;
+  esac
+  list_type="$(sed -n 's|^buildType=||p' "$BUILDINFO" | head -1)"
+  case "$fname" in
+    *-debug-*)   [ "$list_type" = debug ] && ok "签名类型与文件名一致（debug）" || bad "文件名 debug 但清单 buildType=$list_type" ;;
+    *-release-*) [ "$list_type" = release ] && ok "签名类型与文件名一致（release）" || bad "文件名 release 但清单 buildType=$list_type" ;;
+    *) bad "文件名未标注 debug/release: $fname" ;;
+  esac
+  grep -q "^certSha256=." "$BUILDINFO" && ok "BUILD_INFO 含签名指纹" || bad "BUILD_INFO 缺签名指纹"
+  for k in author copyright built sha256; do
+    grep -q "^$k=." "$BUILDINFO" && ok "BUILD_INFO 含 $k" || bad "BUILD_INFO 缺 $k"
+  done
+fi
+
+echo
+echo "结果: PASS=$pass FAIL=$fail"
+[ "$fail" -eq 0 ] || exit 1

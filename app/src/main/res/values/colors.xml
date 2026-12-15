@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/values/colors.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T13:28+08:00
+     desc: M3 深色配色 token（surface/container 层级、outline）；本轮补头部。 -->
+
+<!--
+  色值对齐 Material 3 官方 token（@material/web v1.5.1 tokens/v0_192）深色方案：
+    surface            sys-color dark neutral6   #141218
+    surface-container-low / container / high / highest  neutral10/12/17/22
+  主色保留本项目既有的唱片红，其余层级一律走 M3 中性面，靠「面」而非描边分层。
+-->
+<resources>
+    <color name="ic_launcher_background">#FF1B5E20</color>
+
+    <!-- 舞台（黑胶机所在）比 surface 更深一档，模拟 M3 surface-container-lowest -->
+    <color name="stage_background">#FF0F0D13</color>
+    <color name="control_bar_background">#FF1D1B20</color>
+    <color name="sheet_background">#FF141218</color>
+
+    <!-- M3 surface container 阶梯：卡片用 container，悬浮/选中用 high / highest -->
+    <color name="surface_container_low">#FF1D1B20</color>
+    <color name="surface_container">#FF211F26</color>
+    <color name="surface_container_high">#FF2B2930</color>
+    <color name="surface_container_highest">#FF36343B</color>
+
+    <color name="accent">#FFFF5457</color>
+    <color name="accent_dim">#33FF5457</color>
+    <color name="on_accent">#FF410E0B</color>
+
+    <!-- on-surface / on-surface-variant（M3 dark 中性） -->
+    <color name="text_primary">#FFE6E1E5</color>
+    <color name="text_secondary">#FFCAC4D0</color>
+    <color name="text_disabled">#FF79747E</color>
+
+    <!-- outline-variant：仅用于分隔线，不再给卡片描边 -->
+    <color name="divider">#FF49454F</color>
+    <color name="outline">#FF938F99</color>
+    <color name="scrim">#A8000000</color>
+    <color name="pill_background">#1FFFFFFF</color>
+</resources>

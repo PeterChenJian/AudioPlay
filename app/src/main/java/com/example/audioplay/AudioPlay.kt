@@ -1,0 +1,204 @@
+// AudioPlay.kt v1.5.0 | author: Peter | copyright (c) 2026 Peter
+// created: 2026-12-13T15:00+08:00
+// updated: 2026-12-15T09:45:47+08:00
+// desc: 提供音频会话号并在异步跳转期间保留目标进度。
+
+package com.example.audioplay
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+
+/**
+ * 对 MediaPlayer 的薄封装。
+ *
+ * 关键点：加载一律走 **异步**（prepareAsync）。同步 prepare() 会在调用线程读完整段
+ * 音频并解码头信息，主线程点「上一首/下一首」时会卡到系统弹「等待/关闭」。
+ * 现在解码在 MediaPlayer 内部线程完成，就绪后回调 [onReady]。
+ */
+class AudioPlay(private val context: Context) {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var player: MediaPlayer? = null
+
+    /** 每次 prepare 递增；异步回调据此丢弃过期结果，避免快速切歌串音。 */
+    private var generation = 0
+
+    /** 曲目自然播放结束时触发（手动切歌不会触发）。 */
+    var onCompletion: (() -> Unit)? = null
+
+    /** 异步准备完成（主线程回调）。失败时 error 非空。 */
+    var onReady: ((error: String?) -> Unit)? = null
+
+    var isPrepared = false
+        private set
+
+    val isPlaying: Boolean
+        get() = isPrepared && player?.isPlaying == true
+
+    val durationMs: Int
+        get() = if (isPrepared) (player?.duration ?: 0).coerceAtLeast(0) else 0
+
+    val sessionId: Int
+        get() = if (isPrepared) player?.audioSessionId ?: 0 else 0
+
+    private var seekTarget: Int? = null
+    val positionMs: Int
+        get() = if (isPrepared) seekTarget ?: player?.currentPosition ?: 0 else 0
+
+    /** 异步加载内置音频。就绪后 [onReady] 通知；[autoplay] 为真时准备完成即播放。 */
+    fun prepare(resId: Int, autoplay: Boolean = false) {
+        val token = ++generation
+        releasePlayer()
+        val mp = newPlayer(token, autoplay)
+        player = mp
+        try {
+            context.resources.openRawResourceFd(resId).use { fd ->
+                mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+            }
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            if (token == generation) {
+                releasePlayer()
+                onReady?.invoke(e.message ?: "prepare failed")
+            }
+        }
+    }
+
+    /**
+     * 异步加载外部音频（SAF content URI）。
+     * MediaPlayer 直接吃 content URI，不需要先把文件拷进缓存目录。
+     */
+    fun prepare(uri: Uri, autoplay: Boolean = false) {
+        val token = ++generation
+        releasePlayer()
+        val mp = newPlayer(token, autoplay)
+        player = mp
+        try {
+            mp.setDataSource(context, uri)
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            if (token == generation) {
+                releasePlayer()
+                onReady?.invoke(e.message ?: "prepare failed")
+            }
+        }
+    }
+
+    /**
+     * 后台打开 HTTP 音频，源准备完成前不暴露给页面控制。
+     * @param uri 已解析的 HTTPS 媒体地址
+     */
+    fun prepareStream(uri: Uri) {
+        val token = ++generation
+        releasePlayer()
+        val pending = newPlayer(token, autoplay = false)
+        Thread({
+            val result = runCatching { pending.setDataSource(context, uri, mapOf("User-Agent" to Ting55.USER_AGENT)) }
+            mainHandler.post {
+                if (token != generation || result.isFailure) {
+                    pending.release()
+                    if (token == generation) onReady?.invoke(context.getString(R.string.online_unavailable))
+                } else {
+                    player = pending
+                    try {
+                        pending.prepareAsync()
+                    } catch (_: Exception) {
+                        releasePlayer()
+                        onReady?.invoke(context.getString(R.string.online_unavailable))
+                    }
+                }
+            }
+        }, "AudioPlay stream source").start()
+    }
+
+    /**
+     * 创建播放器并注册当前加载的回调。
+     * @param token 加载代次，用于忽略旧曲目的回调
+     * @param autoplay 准备完成后是否播放
+     * @return 带定位回调的播放器，初始化失败抛出 RuntimeException
+     */
+    private fun newPlayer(token: Int, autoplay: Boolean): MediaPlayer = MediaPlayer().apply {
+        setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
+        setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build(),
+        )
+        isLooping = false
+        setOnSeekCompleteListener { if (token == generation) seekTarget = null }
+        setOnCompletionListener { if (token == generation) onCompletion?.invoke() }
+        setOnErrorListener { _, what, extra ->
+            if (token == generation) {
+                releasePlayer()
+                onReady?.invoke("MediaPlayer error what=$what extra=$extra")
+            }
+            true
+        }
+        setOnPreparedListener {
+            if (token != generation) return@setOnPreparedListener
+            isPrepared = true
+            if (autoplay) it.start()
+            onReady?.invoke(null)
+        }
+    }
+
+/** 开始或继续播放；尚未准备完成时静默忽略（无 player 可操作）。 */
+    fun play() {
+        if (isPrepared) player?.start()
+    }
+
+/** 暂停；未在播放时不做任何事，避免 MediaPlayer 在错误状态下抛异常。 */
+    fun pause() {
+        if (isPlaying) player?.pause()
+    }
+
+    /** 暂停并同步公布零进度。返回 Unit，无异常。 */
+    fun rewind() {
+        if (!isPrepared) return
+        player?.let {
+            if (it.isPlaying) it.pause()
+            seekTo(0)
+        }
+    }
+
+/**
+     * 绝对跳转到 [positionMs]，结果夹在 [0, duration] 内。
+     *
+     * @param positionMs 目标位置（毫秒）
+     * @return 请求位置（毫秒），异步跳转期间用于保存进度，无异常
+     */
+    fun seekTo(positionMs: Int): Int {
+        val duration = durationMs
+        if (duration <= 0) return positionMs
+        val target = positionMs.coerceIn(0, duration)
+        seekTarget = target
+        player?.seekTo(target)
+        return target
+    }
+
+
+    /** 取消回调并释放播放器、待定位状态和播放唤醒锁。返回 Unit，无异常。 */
+    private fun releasePlayer() {
+        seekTarget = null
+        isPrepared = false
+        player?.let {
+            it.setOnPreparedListener(null)
+            it.setOnCompletionListener(null)
+            it.setOnErrorListener(null)
+            it.release()
+        }
+        player = null
+    }
+
+    /** 作废在途回调并释放播放资源。 */
+    fun release() {
+        generation++
+        releasePlayer()
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/drawable/ic_check.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T13:28+08:00
+     desc: 矢量图标资源；本轮 M3 视觉重做时调整过，补文件头以满足共识 2.2。 -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/white" android:pathData="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"/>
+</vector>

@@ -1,0 +1,13 @@
+<!-- locales_config.xml v1.6.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T13:55:08+08:00
+     updated: 2026-12-15T13:55:08+08:00
+     desc: 向系统语言选择器登记应用已翻译的语言。 -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="zh-Hans" />
+    <locale android:name="zh-Hant" />
+    <locale android:name="en" />
+    <locale android:name="ja" />
+    <locale android:name="ko" />
+    <locale android:name="es" />
+    <locale android:name="fr" />
+</locale-config>

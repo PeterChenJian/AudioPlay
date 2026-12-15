@@ -1,0 +1,22 @@
+# AudioPlay v1.1.0 | author: Peter | copyright (c) 2026 Peter
+# created: 2026-12-14T13:30+08:00
+# updated: 2026-12-14T15:38:00+08:00
+# desc: 固定项目工具链并登记版本化构建和验收任务。
+[tools]
+node = "26.15.0"
+java = "temurin-17"
+
+[env]
+_PROJECT_ROOT = "{{ cwd }}"
+
+[tasks.build]
+description = "离线构建带版本号的 APK"
+run = "./scripts/build-manual.sh"
+
+[tasks.verify]
+description = "APK 交付前验收（含版本三处一致）"
+run = "./scripts/verify-apk.sh"
+
+[tasks.sync-version]
+description = "版本源变更后同步 gradle 注入段与文件头"
+run = "./scripts/sync-version.sh"

@@ -1,0 +1,13 @@
+<!-- app/src/main/res/drawable/ic_launcher_foreground.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T13:28+08:00
+     desc: 矢量图标资源；本轮 M3 视觉重做时调整过，补文件头以满足共识 2.2。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,34v40l28,-20z" />
+</vector>

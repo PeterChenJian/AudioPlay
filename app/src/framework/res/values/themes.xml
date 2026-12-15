@@ -1,0 +1,12 @@
+<!-- app/src/framework/res/values/themes.xml v1.0.1 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-13T15:00+08:00
+     updated: 2026-12-14T14:52:46+08:00
+     desc: framework 风味的无 AndroidX 主题（离线出包用）；统一 AudioPlay 命名。 -->
+<resources>
+    <!-- framework 风味：不依赖 AndroidX，供离线构建链路与无 Material 场景使用 -->
+    <style name="Theme.AudioPlay" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/stage_background</item>
+        <item name="android:statusBarColor">@color/stage_background</item>
+    </style>
+</resources>

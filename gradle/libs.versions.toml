@@ -1,0 +1,20 @@
+# gradle/libs.versions.toml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+# created: 2026-12-13T14:30+08:00
+# updated: 2026-12-14T13:28+08:00
+# desc: Gradle 版本目录：插件与依赖坐标（material 风味才引 AndroidX）；本轮补头部。
+
+[versions]
+agp = "8.5.2"
+kotlin = "1.9.24"
+coreKtx = "1.13.1"
+appcompat = "1.7.0"
+material = "1.12.0"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

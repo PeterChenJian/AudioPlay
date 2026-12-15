@@ -1,0 +1,27 @@
+.gradle/
+build/
+captures/
+.local/
+*.iml
+.idea/
+local.properties
+.DS_Store
+externalNativeBuild/
+cxx/
+app/build-manual/
+*.deb
+__pycache__/
+.mise/config.toml
+.mise/task.toml
+mise.lock
+
+# 生产签名材料与构建产物：一律不入库
+keystore/
+*.jks
+*.keystore
+*.pem
+
+# 外部测试素材（DRM 加密音频，非源码，禁止入库）
+flac/
+*.mflac
+*.mflac0
