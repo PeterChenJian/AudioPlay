@@ -1,7 +1,7 @@
-// PlayerStage.kt v1.8.1 | author: Peter | copyright (c) 2026 Peter
+// PlayerStage.kt v1.8.2 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T09:37:00+08:00
-// updated: 2026-12-15T16:35:26+08:00
-// desc: 绘制唱盘和细分频谱，暂停时收回峰值并用黄色区分最高频段。
+// updated: 2026-12-15T16:45:23+08:00
+// desc: 绘制唱盘和频谱，恢复原有 18 列宽度并保留半高亮块。
 
 package net.tech30.pplayer
 
@@ -35,7 +35,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     private var running = false
     private val fft = ByteArray(1024)
     private val idle = intArrayOf(16, 12, 11, 8, 12, 12, 8, 7, 6, 9, 10, 11, 6, 6, 9, 11, 12, 7)
-    private val levels = FloatArray(idle.size * 2)
+    private val levels = FloatArray(idle.size)
     private val peaks = FloatArray(levels.size)
     private var lastFallMs = 0L
 
@@ -159,7 +159,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
     }
 
     /**
-     * 绘制细分频谱与倒影，最高频段使用黄色，暂停时亮块与峰值同步归零。
+     * 以原柱宽和半高方块绘制频谱与倒影，最高频段使用黄色，暂停时亮块与峰值同步归零。
      * @param canvas 频谱页画布
      * @return Unit，无异常，采样失败时使用示意波形
      */
@@ -178,9 +178,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
         var start = 1
         for (i in levels.indices) {
             if (running) {
-                // 每列至少分配一个采样点，其余按指数分配，末列覆盖到最高频。
-                val end = i + 1 + (fft.size / 2.0 - levels.size)
-                    .pow((i + 1.0) / levels.size).roundToInt()
+                val end = max(start + 1, 511.0.pow((i + 1.0) / levels.size).roundToInt())
                 var power = 0
                 if (live) for (bin in start until end) {
                     val re = fft[2 * bin].toInt()
@@ -189,7 +187,7 @@ class PlayerStage(context: Context, attrs: AttributeSet) : FrameLayout(context, 
                 }
                 start = end
                 val target = if (live) 1f + 2.2f * ln(1f + power)
-                    else idle[i / 2] + (4 * sin(time + i * .4) + 2 * cos(time * 2 - i * .5)).toFloat()
+                    else idle[i] + (4 * sin(time + i * .8) + 2 * cos(time * 2 - i)).toFloat()
                 levels[i] = max(levels[i] - .65f, target.coerceIn(1f, 21f))
                 peaks[i] = max(levels[i], peaks[i] - .14f)
             } else {
