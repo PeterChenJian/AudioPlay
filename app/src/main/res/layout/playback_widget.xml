@@ -1,45 +1,50 @@
-<!-- playback_widget.xml v1.8.5 | author: Peter | copyright (c) 2026 Peter
+<!-- playback_widget.xml v1.8.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T15:03:01+08:00
-     updated: 2026-12-15T17:18:06+08:00
-     desc: 按左侧方形封面、右侧居中曲名和五键播控排列单行桌面组件。 -->
+     updated: 2026-12-15T18:01:50+08:00
+     desc: 按实测宽高比让方形封面决定组件高度，曲名和播放圆环随高度对齐。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:layout_gravity="center"
         android:orientation="horizontal"
         android:background="@drawable/bg_widget">
+        <!-- 参考图高 176 像素，当前四格可用宽度 1042 像素。方形封面按比例定高。 -->
         <ImageView
             android:id="@+id/widgetOpen"
-            android:layout_width="62dp"
-            android:layout_height="match_parent"
+            android:layout_width="0dp"
+            android:layout_weight="176"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
             android:scaleType="fitCenter"
             android:src="@drawable/widget_cover"
             android:contentDescription="@string/app_name" />
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_weight="866"
             android:layout_height="match_parent"
+            android:weightSum="100"
             android:orientation="vertical">
             <TextView
                 android:id="@+id/widgetTitle"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="4"
+                android:layout_weight="42"
                 android:layout_marginHorizontal="10dp"
                 android:gravity="center"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:text="@string/demo_one"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:textColor="#FFFFFFFF" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="6"
+                android:layout_weight="45"
                 android:gravity="center"
                 android:orientation="horizontal">
                 <ImageButton
@@ -50,6 +55,7 @@
                     android:contentDescription="@string/previous"
                     android:background="@android:color/transparent"
                     android:tint="#FFFFFFFF"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_skip_previous" />
                 <ImageButton
                     android:id="@+id/widgetRewind"
@@ -67,6 +73,7 @@
                     android:layout_height="match_parent"
                     android:contentDescription="@string/play"
                     android:background="@android:color/transparent"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/widget_play" />
                 <ImageButton
                     android:id="@+id/widgetForward"
@@ -85,6 +92,7 @@
                     android:contentDescription="@string/next"
                     android:background="@android:color/transparent"
                     android:tint="#FFFFFFFF"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_skip_next" />
             </LinearLayout>
         </LinearLayout>

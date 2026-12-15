@@ -1,8 +1,10 @@
-<!-- bg_widget.xml v1.8.5 | author: Peter | copyright (c) 2026 Peter
+<!-- bg_widget.xml v1.8.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T15:03:01+08:00
-     updated: 2026-12-15T17:18:06+08:00
-     desc: 使用半透明黑色圆角背景，让桌面壁纸透出。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="18dp" />
-    <solid android:color="#99000000" />
-</shape>
+     updated: 2026-12-15T18:01:50+08:00
+     desc: 按组件宽高缩放半透明背景，左侧圆角与方形封面边缘对齐。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="104dp" android:height="18dp"
+    android:viewportWidth="1042" android:viewportHeight="176">
+    <path android:fillColor="#99000000"
+        android:pathData="M51,0H991Q1042,0 1042,51V125Q1042,176 991,176H51Q0,176 0,125V51Q0,0 51,0Z" />
+</vector>
