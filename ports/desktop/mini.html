@@ -1,0 +1,103 @@
+<!-- ports/desktop/mini.html v1.9.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T19:20:51+08:00
+     updated: 2026-12-15T19:20:51+08:00
+     desc: 展示置顶播放器的封面、标题和五键播控，便于主窗口最小化后操作。 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'"
+    />
+    <title>PPlayer</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        font: 15px system-ui;
+        color: white;
+        background: #101319ec;
+        border-radius: 22px;
+        overflow: hidden;
+        -webkit-app-region: drag;
+      }
+      img {
+        width: 90px;
+        height: 90px;
+        margin: 5px;
+        border-radius: 20px 9px 9px 20px;
+        object-fit: cover;
+        cursor: pointer;
+      }
+      button,
+      img {
+        -webkit-app-region: no-drag;
+      }
+      main {
+        flex: 1;
+        min-width: 0;
+      }
+      button {
+        background: none;
+        color: white;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+      }
+      #title {
+        padding: 3px 14px;
+        max-width: 90%;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      main {
+        text-align: center;
+      }
+      nav {
+        display: flex;
+        justify-content: space-evenly;
+        align-items: center;
+      }
+      nav button {
+        height: 44px;
+        flex: 1;
+      }
+      svg {
+        width: 25px;
+        height: 25px;
+      }
+      button:hover {
+        color: #62ead5;
+      }
+      #toggle svg {
+        border: 1.5px solid white;
+        padding: 6px;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+      }
+      #close {
+        height: 100%;
+        padding: 10px;
+        color: #ccc;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="cover.png" alt="PPlayer" />
+    <main>
+      <button id="title">PPlayer</button>
+      <nav></nav>
+    </main>
+    <button id="close">✕</button>
+    <script src="icons.js"></script>
+    <script src="mini.js"></script>
+  </body>
+</html>

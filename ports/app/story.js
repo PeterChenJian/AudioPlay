@@ -1,0 +1,369 @@
+// ports/app/story.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// created: 2026-12-15T19:20:51+08:00
+// updated: 2026-12-15T19:20:51+08:00
+// desc: 按同意状态展示有声书目录和队列，仅在手动选择时缓存单章。
+
+let browse = { kind: 'queue' },
+  epoch = 0,
+  cached = new Set(),
+  job = null
+/** Fetch a public page. @param {string} path Site path. @param {object} free Optional chapter fields. @returns {Promise<string>} HTML or JSON. @throws Error for network failures. */
+const page = (path, free) => host.call('page', { path, free })
+/** Translate a public error. @param {Error} e Failure. @returns {string} Message. @throws None. */
+const storyError = (e) => t(String(e).match(/online_[a-z_]+/)?.[0] || 'online_unavailable')
+/** Read plain labels and public links without loading third-party documents. @param {string} html Response. @returns {Array} Links. @throws None. */
+function links(html) {
+  return Array.from(html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi), (m) => {
+    const attrs = properties(m[1]),
+      box = el('textarea')
+    box.innerHTML = (attrs.title || m[2].replace(/<[^>]*>/g, '')).replaceAll('<', '&lt;')
+    return { href: (attrs.href || '').replace(/^https:\/\/ting55\.com\//, '/'), title: box.value.trim() }
+  })
+}
+/** Parse quoted attributes. @param {string} s Tag contents. @returns {object} Attribute values. @throws None. */
+const properties = (s) =>
+  Object.fromEntries(
+    Array.from(s.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g), (m) => [m[1].toLowerCase(), m[3]]),
+  )
+/** Resolve only chapters marked free by the source. @param {object} track Selected chapter. @returns {Promise<string>} HTTPS URL. @throws Error if disabled or restricted. */
+async function resolveStory(track) {
+  if (!db.consent) throw Error('online_unavailable')
+  const path = '/book/' + track.chapter,
+    serial = accessGeneration
+  const meta = Object.create(null)
+  for (const m of (await page(path)).matchAll(/<meta\b([^>]*)>/gi)) {
+    const a = properties(m[1])
+    meta[a.name] = a.content
+  }
+  if (meta._b !== track.book || meta._cp !== String(track.number) || !meta._c || !meta._l)
+    throw Error('online_changed')
+  if (meta._p !== '0' || !db.consent || accessGeneration !== serial) throw Error('online_restricted')
+  const result = JSON.parse(await page(path, { xt: meta._c, l: meta._l }))
+  if (String(result.status) === '-1') throw Error('online_restricted')
+  const raw = result.ourl && result.ourl !== 'null' ? result.ourl : result.url
+  if (!raw || raw === 'null') throw Error('online_unavailable')
+  const u = new URL(raw, 'https://ting55.com')
+  if (
+    !/^https?:$/.test(u.protocol) ||
+    u.username ||
+    u.password ||
+    u.port ||
+    !/(^|\.)(ting55\.com|xmcdn\.com|wting\.info)$/.test(u.hostname)
+  )
+    throw Error('online_unavailable')
+  u.protocol = 'https:'
+  return u.href
+}
+/** Load a single page or table of contents. @param {object} next Navigation state. @returns {Promise<void>} Renders results. @throws None, failures appear inline. */
+async function visit(next) {
+  const serial = ++epoch
+  browse = next
+  $('rows').scrollTop = 0
+  if (['queue', 'cache'].includes(next.kind) || !db.consent) return renderList()
+  next.loading = true
+  next.error = ''
+  renderList()
+  try {
+    const path = next.path + (next.num > 1 ? '/page/' + next.num : '')
+    const body = await page(path)
+    if (!db.consent || serial !== epoch) return
+    const items = links(body.split(/<div\s+class=["']right\b/)[0])
+    const entries = new Map()
+    next.more = false
+    for (const a of items) {
+      if (a.href === next.path + '/page/' + ((next.num || 1) + 1)) next.more = true
+      if (next.kind === 'book') {
+        const m = a.href.match(/^\/book\/(\d+)-([1-9]\d*)$/)
+        if (!m || m[1] !== next.book) continue
+        const chapter = m[1] + '-' + m[2]
+        entries.set(chapter, {
+          chapter,
+          id: 'story:' + chapter,
+          title: next.title,
+          book: m[1],
+          number: Number(m[2]),
+        })
+      } else {
+        const m = a.href.match(next.kind === 'categories' ? /^\/category\/(\d+)$/ : /^\/book\/(\d+)$/)
+        if (m && a.title && !entries.has(m[1]))
+          entries.set(m[1], { book: m[1], path: a.href, title: a.title })
+      }
+    }
+    next.items = [...entries.values()]
+    if (next.kind === 'book') next.items.sort((a, b) => a.number - b.number)
+  } catch (e) {
+    next.error = storyError(e)
+  } finally {
+    next.loading = false
+    if (serial === epoch) renderList()
+  }
+}
+/** Add metadata to the queue without fetching audio. @param {Array} tracks Chapters. @returns {void} @throws DOMException if local storage is full. */
+function join(tracks) {
+  const ids = new Set(db.queue.map((x) => x.id))
+  let n = 0
+  for (const x of tracks)
+    if (!ids.has(x.id)) {
+      db.queue.push(x)
+      ids.add(x.id)
+      n++
+    }
+  save()
+  renderList()
+  return n
+}
+/** Cache a single chapter. @param {object} item Track. @returns {Promise<void>} Completion. @throws None, errors are shown in the cache view. */
+async function cacheOne(item) {
+  if (!db.consent || cached.has(item.chapter)) return
+  if (job && (!job.paused || job.item.id !== item.id)) return notice(t('online_cache_busy'))
+  const active = { item }
+  job = active
+  join([item])
+  try {
+    const url = await resolveStory(item)
+    if (job !== active || !db.consent) return
+    await host.call('cache', { chapter: item.chapter, url })
+    db.cachedItems = { ...db.cachedItems, [item.chapter]: item }
+    save()
+    cached.add(item.chapter)
+    if (job === active) job = null
+  } catch (e) {
+    if (job === active) {
+      active.paused = true
+      active.error = storyError(e)
+      notice(active.error)
+    }
+  }
+  renderList()
+}
+/** Cancel or pause the active manual download. @param {boolean} pause Keep a retry entry. @returns {Promise<void>} Completion. @throws Error if cancellation fails. */
+async function cancelJob(pause) {
+  if (!job) return
+  const { item } = job
+  job = pause ? { item, paused: true } : null
+  await host.call('cancel', { chapter: item.chapter })
+  renderList()
+}
+/** Gate every activation on explicit consent and stop all online work on opt-out. @returns {Promise<void>} Completion. @throws Error if native storage fails. */
+async function consent() {
+  const enable = !db.consent
+  if (enable && !(await ask(t('terms_title'), t('terms_body'), 'terms'))) return
+  ++epoch
+  ++accessGeneration
+  db.consent = enable
+  browse = { kind: 'queue' }
+  if (!enable) {
+    if (db.list === 'online') load(currentList().id, currentList().tracks[0]?.id, false)
+    await cancelJob(false)
+  }
+  save()
+  await host.call('online', { enabled: enable })
+  cached = new Set(await host.call('cached'))
+  renderList()
+}
+/** Render local consent, catalogue browsing, playback queue and manual cache actions. @returns {void} @throws None. */
+function storyView() {
+  const tools = $('tools'),
+    rows = $('rows'),
+    foot = $('foot'),
+    b = browse
+  const sw = button(t('online_stories') + '  ' + (db.consent ? '●' : '○'), consent)
+  sw.setAttribute('role', 'switch')
+  sw.setAttribute('aria-checked', String(db.consent))
+  foot.append(sw)
+  if (!db.consent) {
+    rows.append(el('p', '', t('terms_title')), button(t('terms_enable'), consent))
+    return
+  }
+  sw.className = 'accent'
+  const nav = el('div', 'bar'),
+    search = el('div', 'bar'),
+    q = el('input')
+  q.placeholder = t('online_search_hint')
+  q.value = b.query || ''
+  const go = () => {
+    if (q.value.trim())
+      visit({
+        kind: 'catalog',
+        query: q.value.trim(),
+        path: '/search/' + encodeURIComponent(q.value.trim()),
+        num: 1,
+      })
+  }
+  q.onkeydown = (e) => {
+    if (e.key === 'Enter') go()
+  }
+  search.append(q, button(t('online_search'), go))
+  for (const [key, kind, path] of [
+    ['online_queue_short', 'queue'],
+    ['online_recommended', 'catalog', '/tuijian'],
+    ['online_categories', 'categories', '/'],
+    ['online_cache_list', 'cache'],
+  ]) {
+    const btn = button(t(key), () => visit({ kind, path, num: 1 }))
+    if (kind === b.kind) btn.className = 'accent'
+    nav.append(btn)
+  }
+  tools.append(nav, search)
+  if (b.parent)
+    tools.append(
+      button(
+        t('back'),
+        () => {
+          ++epoch
+          browse = b.parent
+          renderList()
+        },
+        'back',
+      ),
+    )
+  if (b.loading) return rows.append(el('p', '', t('online_loading')))
+  if (b.error)
+    return rows.append(
+      el('p', '', b.error),
+      button(t('online_retry'), () => visit(b)),
+    )
+  if (b.kind === 'cache' && job) {
+    const line = el('div', 'bar')
+    line.append(
+      el(
+        'span',
+        '',
+        titleOf(job.item) +
+          ' · ' +
+          (job.error || t(job.paused ? 'online_cache_paused' : 'online_cache_downloading')) +
+          (job.percent || ''),
+      ),
+      button(t(job.paused ? 'online_cache_resume' : 'online_cache_pause'), () =>
+        job.paused ? cacheOne(job.item) : cancelJob(true),
+      ),
+      button(t('cancel'), () => cancelJob(false)),
+    )
+    tools.append(line)
+  }
+  const items =
+    b.kind === 'queue'
+      ? db.queue
+      : b.kind === 'cache'
+        ? [
+            ...new Map(
+              [...Object.values(db.cachedItems || {}), ...db.queue]
+                .filter((x) => cached.has(x.chapter))
+                .map((x) => [x.chapter, x]),
+            ).values(),
+          ]
+        : b.items || []
+  if (!items.length)
+    rows.append(
+      el(
+        'p',
+        '',
+        t(
+          b.kind === 'queue'
+            ? 'online_empty_queue'
+            : b.kind === 'cache'
+              ? 'online_cache_list_empty'
+              : 'online_empty_results',
+        ),
+      ),
+    )
+  if (b.kind === 'book' && items.length) {
+    b.selected ??= new Set()
+    const actions = el('div', 'bar')
+    const add = button(t('online_add_selected') + ' · ' + b.selected.size, () => {
+      const entries = items.filter((x) => b.selected.has(x.id))
+      b.selected.clear()
+      notice(t('online_added', join(entries)))
+    })
+    add.disabled = !b.selected.size
+    actions.append(
+      button(t('online_add_book') + ' · ' + items.length, () => notice(t('online_added', join(items)))),
+      add,
+    )
+    tools.append(actions)
+  }
+  const cleared = new Set()
+  items.forEach((item, i) => {
+    if (item.chapter) {
+      if (b.kind === 'cache' && !cleared.has(item.book)) {
+        cleared.add(item.book)
+        rows.append(
+          button(t('online_cache_clear') + ' · ' + item.title, async () => {
+            if (await ask(t('online_cache_clear'), t('online_cache_clear_confirm', item.title))) {
+              if (job?.item.book === item.book) await cancelJob(false)
+              await host.call('clear', { book: item.book })
+              for (const saved of Object.values(db.cachedItems || {}))
+                if (saved.book === item.book) delete db.cachedItems[saved.chapter]
+              save()
+              cached = new Set(await host.call('cached'))
+              renderList()
+            }
+          }),
+        )
+      }
+      const ready = cached.has(item.chapter)
+      const r = row(
+        titleOf(item),
+        [
+          t(ready ? 'online_cached' : 'online_not_cached'),
+          db.played.includes(item.id) ? t('online_played') : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        () => {
+          join([item])
+          document.body.classList.remove('panel')
+          load('online', item.id, true)
+        },
+        i,
+        db.list === 'online' && db.id === item.id,
+      )
+      if (b.kind === 'book') {
+        const check = el('input')
+        check.type = 'checkbox'
+        check.checked = b.selected.has(item.id)
+        check.setAttribute('aria-label', titleOf(item))
+        check.onchange = () => {
+          check.checked ? b.selected.add(item.id) : b.selected.delete(item.id)
+          renderList()
+        }
+        r.replaceChild(check, r.firstChild)
+      }
+      if (!ready) r.append(button(t('online_cache_one'), () => cacheOne(item), 'download'))
+      if (b.kind === 'book' && !db.queue.some((x) => x.id === item.id))
+        r.append(button(t('online_add_chapters'), () => join([item]), 'add'))
+      if (b.kind === 'queue' && items.findIndex((x) => x.book === item.book) === i)
+        r.append(
+          button(
+            t('remove_from_list'),
+            async () => {
+              if (!(await ask(t('delete'), t('online_remove_book', item.title)))) return
+              if (job?.item.book === item.book) await cancelJob(false)
+              db.queue = db.queue.filter((x) => x.book !== item.book)
+              reconcile()
+            },
+            'remove',
+          ),
+        )
+    } else if (b.kind === 'categories') {
+      const r = row(
+        item.title,
+        '',
+        () => visit({ kind: 'catalog', path: item.path, num: 1, parent: b }),
+        i,
+      )
+      r.append(
+        button(t('online_top'), () =>
+          visit({ kind: 'catalog', path: '/paihang/' + item.book, num: 1, parent: b }),
+        ),
+      )
+    } else row(item.title, '', () => visit({ ...item, kind: 'book', parent: b }), i)
+  })
+  if (b.kind === 'catalog') {
+    const pages = el('div', 'bar')
+    if (b.num > 1) pages.append(button(t('online_previous_page'), () => visit({ ...b, num: b.num - 1 })))
+    pages.append(el('span', '', t('online_page', b.num)))
+    if (b.more) pages.append(button(t('online_next_page'), () => visit({ ...b, num: b.num + 1 })))
+    foot.prepend(pages)
+  }
+}

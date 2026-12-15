@@ -1,0 +1,155 @@
+# ports/tools/ios.py v1.9.0 | author: Peter | copyright (c) 2026 Peter
+# created: 2026-12-15T19:20:51+08:00
+# updated: 2026-12-15T19:20:51+08:00
+# desc: 在本机生成含播放器及 WidgetKit 扩展的 Xcode 工程和未签名构建入口。
+
+from pathlib import Path
+import hashlib
+import json
+import plistlib
+import shutil
+import stat
+import zipfile
+
+root = Path(__file__).resolve().parents[2]
+work = root / 'build' / 'ports-work'
+info = json.loads((work / 'build-info.json').read_text())
+version = info['version']
+code = str(info['versionCode'])
+name = info['name']
+bundle = info['applicationId']
+out = root / 'build' / (name + '-' + version)
+project = work / 'Apple'
+if project.exists():
+    shutil.rmtree(project)
+shutil.copytree(root / 'ports/ios', project)
+shutil.copytree(work / 'web', project / 'web')
+shutil.copyfile(work / 'build-info.json', project / 'build-info.json')
+xcode = project / (name + '.xcodeproj')
+xcode.mkdir()
+(project / 'Shared.swift').write_text('enum Shared {\n    static let group = "group.' + bundle + '"\n    static let kind = "' + bundle + '.widget"\n}\n')
+meta = {'version': 1, 'author': 'xcode'}
+assets = project / 'Assets.xcassets'
+assets.mkdir()
+(assets / 'Contents.json').write_text(json.dumps({'info': meta}))
+for icon, asset, image in [('AppIcon.appiconset', work / 'ios-icon.png', {'platform':'ios','size':'1024x1024'}), ('Record.imageset',root / 'ports/icon.png',{'scale':'1x'})]:
+    folder = assets / icon
+    folder.mkdir()
+    shutil.copyfile(asset,folder / 'Icon.png')
+    (folder / 'Contents.json').write_text(json.dumps({'info':meta,'images':[dict(image,filename='Icon.png',idiom='universal')]}))
+for target in ['Player','Widget']:
+    plist = dict(CFBundleName='$(PRODUCT_NAME)',CFBundleDisplayName=name,CFBundleDevelopmentRegion='en',CFBundleExecutable='$(EXECUTABLE_NAME)',CFBundleIdentifier='$(PRODUCT_BUNDLE_IDENTIFIER)',CFBundleInfoDictionaryVersion='6.0',CFBundleShortVersionString=version,CFBundleVersion=code)
+    if target=='Player':
+        plist.update(CFBundlePackageType='APPL',UILaunchScreen={},UIBackgroundModes=['audio'],CFBundleURLTypes=[dict(CFBundleURLSchemes=['pplayer'],CFBundleURLName=bundle)],UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'])
+    else:
+        plist.update(CFBundlePackageType='XPC!',NSExtension=dict(NSExtensionPointIdentifier='com.apple.widgetkit-extension'))
+    (project / (target+'.plist')).write_bytes(plistlib.dumps(plist))
+(project / 'Player.entitlements').write_bytes(plistlib.dumps({'com.apple.security.application-groups':['group.'+bundle]}))
+
+objects = {}
+def uid(key):
+    """Produce a deterministic Xcode id. key is a unique logical name. Returns a hex string. No exceptions."""
+    return hashlib.sha256(key.encode()).hexdigest()[:24].upper()
+
+def obj(key,kind,**props):
+    """Register a PBX object by key, kind and fields. Returns its id. Raises ValueError on duplicate keys."""
+    ident=uid(key)
+    if ident in objects:
+        raise ValueError(key)
+    objects[ident]=dict(isa=kind,**props)
+    return ident
+
+def settings(key,values):
+    """Build configurations for a given key and settings dictionary. Returns configuration list id. Raises ValueError on duplicate keys."""
+    ids=[]
+    for mode in ('Debug','Release'):
+        config=dict(values,SWIFT_OPTIMIZATION_LEVEL='-Onone' if mode=='Debug' else '-O')
+        ids.append(obj(key+mode,'XCBuildConfiguration',name=mode,buildSettings=config))
+    return obj(key+'Config','XCConfigurationList',buildConfigurations=ids,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
+
+refs={}
+for file,kind in [('Player.swift','sourcecode.swift'),('Widget.swift','sourcecode.swift'),('Shared.swift','sourcecode.swift'),('StoryStore.swift','sourcecode.swift'),('LocalSpectrum.swift','sourcecode.swift'),('web','folder'),('Assets.xcassets','folder.assetcatalog'),('Player.plist','text.plist.xml'),('Widget.plist','text.plist.xml'),('Player.entitlements','text.plist.entitlements')]:
+    refs[file]=obj(file,'PBXFileReference',path=file,lastKnownFileType=kind,sourceTree='<group>')
+products=[]
+targets=[]
+for target,suffix,kind,sources,resources in [
+    ('Widget','.appex','app-extension',['Widget.swift','Shared.swift'],['Assets.xcassets']),
+    ('Player','.app','application',['Player.swift','StoryStore.swift','LocalSpectrum.swift','Shared.swift'],['web','Assets.xcassets'])]:
+    app=target=='Player'
+    product=name if app else name+'Widget'
+    ref=obj(product+suffix,'PBXFileReference',explicitFileType='wrapper.application' if app else 'wrapper.app-extension',includeInIndex=0,path=product+suffix,sourceTree='BUILT_PRODUCTS_DIR')
+    products.append(ref)
+    phases=[]
+    for phase,files in [('Sources',sources),('Frameworks',[]),('Resources',resources)]:
+        ids=[obj(target+'Build'+f,'PBXBuildFile',fileRef=refs[f]) for f in files]
+        phases.append(obj(target+phase,'PBX'+phase+'BuildPhase',buildActionMask=2147483647,files=ids,runOnlyForDeploymentPostprocessing=0))
+    deps=[]
+    if app:
+        embed=obj('embed','PBXBuildFile',fileRef=products[0],settings={'ATTRIBUTES':['RemoveHeadersOnCopy']})
+        phases.append(obj('copy','PBXCopyFilesBuildPhase',buildActionMask=2147483647,files=[embed],dstPath='',dstSubfolderSpec=13,name='Embed App Extensions',runOnlyForDeploymentPostprocessing=0))
+        proxy=obj('proxy','PBXContainerItemProxy',containerPortal=uid('Project'),proxyType=1,remoteGlobalIDString=targets[0],remoteInfo=name+'Widget')
+        deps.append(obj('dependency','PBXTargetDependency',target=targets[0],targetProxy=proxy))
+    values=dict(PRODUCT_NAME=product,PRODUCT_BUNDLE_IDENTIFIER=bundle if app else bundle+'.widget',INFOPLIST_FILE=target+'.plist',MARKETING_VERSION=version,CURRENT_PROJECT_VERSION=code,CODE_SIGN_ENTITLEMENTS='Player.entitlements',CODE_SIGN_STYLE='Automatic',LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks')
+    if app:
+        values.update(ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon')
+    else:
+        values.update(SKIP_INSTALL='YES',APPLICATION_EXTENSION_API_ONLY='YES')
+    targets.append(obj(target+'Target','PBXNativeTarget',buildConfigurationList=settings(target,values),buildPhases=phases,buildRules=[],dependencies=deps,name=product,productName=product,productReference=ref,productType='com.apple.product-type.'+kind))
+productsGroup=obj('Products','PBXGroup',children=products,name='Products',sourceTree='<group>')
+group=obj('Group','PBXGroup',children=list(refs.values())+[productsGroup],sourceTree='<group>')
+proj=obj('Project','PBXProject',buildConfigurationList=settings('Project',dict(SDKROOT='iphoneos',SUPPORTED_PLATFORMS='iphoneos iphonesimulator',TARGETED_DEVICE_FAMILY='1,2',IPHONEOS_DEPLOYMENT_TARGET='17.0',SWIFT_VERSION='5.0',CLANG_ENABLE_MODULES='YES')),compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','Base'],mainGroup=group,productRefGroup=productsGroup,projectDirPath='',projectRoot='',targets=targets[::-1])
+
+def encode(value, depth=0):
+    """Serialize a PBX value at indentation depth. Returns OpenStep text. Raises TypeError on non-JSON values."""
+    indent='\t'*depth
+    if value is objects:
+        parts = ['{']
+        for kind in sorted({item['isa'] for item in objects.values()}):
+            parts.append('/* Begin '+kind+' section */')
+            for ident, fields in objects.items():
+                if fields['isa']==kind:
+                    parts.append('\t\t'+ident+' = '+encode(fields,2)+';')
+            parts.append('/* End '+kind+' section */')
+        return '\n'.join(parts)+'\n\t}'
+    if isinstance(value,dict):
+        return '{\n'+''.join(indent+'\t'+k+' = '+encode(v,depth+1)+';\n' for k,v in value.items())+indent+'}'
+    if isinstance(value,list):
+        return '(\n'+''.join(indent+'\t'+encode(item,depth+1)+',\n' for item in value)+indent+')'
+    if isinstance(value,str) and (value in objects or value.startswith('PBX') or value.startswith('XC')):
+        return value
+    return json.dumps(value,ensure_ascii=False)
+
+(xcode/'project.pbxproj').write_text('// !$*UTF8*$!\n'+encode(dict(archiveVersion=1,classes={},objectVersion=56,objects=objects,rootObject=proj))+'\n')
+scheme=xcode/'xcshareddata/xcschemes'
+scheme.mkdir(parents=True)
+reference=f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{targets[1]}" BuildableName="{name}.app" BlueprintName="{name}" ReferencedContainer="container:{name}.xcodeproj"/>'
+(scheme/(name+'.xcscheme')).write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="1600" version="1.7">
+<BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
+<BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">{reference}</BuildActionEntry>
+</BuildActionEntries></BuildAction>
+<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB"><BuildableProductRunnable runnableDebuggingMode="0">{reference}</BuildableProductRunnable></LaunchAction>
+<ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+</Scheme>''')
+script=project/'build-unsigned.sh'
+script.write_text(f'''#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+for sdk in iphonesimulator iphoneos; do
+    xcodebuild -project {name}.xcodeproj -scheme {name} -configuration Release -sdk "$sdk" -derivedDataPath "build/$sdk" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+    dir="build/$sdk/Build/Products/Release-$sdk"
+    test -d "$dir/{name}.app/PlugIns/{name}Widget.appex"
+    cp build-info.json "$dir/build-info.json"
+    xcodebuild -version >"$dir/xcode-version.txt"
+done
+''')
+script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+archive=out / f'{name}-{version}-iOS-iPadOS-Xcode.zip'
+with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+    for file in sorted(project.rglob('*')):
+        if file.is_file():
+            z.write(file,'PPlayer-Apple/'+str(file.relative_to(project)))
+sha=hashlib.sha256(archive.read_bytes()).hexdigest()
+Path(str(archive)+'.build-info.json').write_text(json.dumps(dict(info,asset=archive.name,artifact='xcode-project',compiled=False,sha256=sha),indent=2,ensure_ascii=False))
+Path(str(archive)+'.sha256').write_text(sha+'  '+archive.name+'\n')
+print(archive,sha)

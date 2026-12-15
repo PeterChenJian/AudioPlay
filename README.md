@@ -1,7 +1,7 @@
-<!-- README.md v1.8.5 | author: Peter | copyright (c) 2026 Peter
+<!-- README.md v1.9.0 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T14:30+08:00
-     updated: 2026-12-15T17:26:01+08:00
-     desc: 提供最新生产包和历史版本下载入口，展示封面式五键组件。 -->
+     updated: 2026-12-15T19:20:51+08:00
+     desc: 补充桌面和 Apple 客户端入口，区分 Android 下载与本地构建。 -->
 
 # PPlayer · 纯听
 
@@ -25,6 +25,10 @@ PPlayer 不收取下载费、订阅费或功能解锁费。播放本地文件不
   <img src="docs/playlists.png" width="30%" alt="播放列表和默认关闭的在线故事开关" />
   <img src="docs/languages.png" width="30%" alt="语言选择" />
 </p>
+
+## 桌面与 Apple 版本
+
+本地开发版增加了 Windows、Ubuntu、macOS 以及 iPhone 和 iPad 工程。桌面版提供双栏播放器和可置顶的迷你窗口，移动端使用自适应布局。请查看[安装、构建和验证范围](ports/README.md)。上方 APK 下载链接仅供 Android 使用。
 
 ## 从本地音乐开始
 

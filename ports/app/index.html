@@ -1,0 +1,80 @@
+<!-- ports/app/index.html v1.9.0 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T19:20:51+08:00
+     updated: 2026-12-15T19:20:51+08:00
+     desc: 提供跨平台播放器的唱盘、频谱、队列及条款确认界面。 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' ppmedia:; connect-src 'none'; base-uri 'none'; object-src 'none'"
+    />
+    <title>PPlayer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icon.png" alt="" /><b>PPlayer</b><button id="about"></button><span></span
+      ><select id="lang"></select
+      ><button id="mini" data-icon="window" data-label="widget_add"></button
+      ><button id="panel" data-icon="list" data-label="playlist"></button>
+    </header>
+    <main>
+      <section class="deck">
+        <div id="stage" tabindex="0" role="button">
+          <div id="turntable">
+            <div id="vinyl">
+              <div class="label"><i>PURE</i><small>STEREO · 33⅓</small></div>
+            </div>
+            <div class="shine"></div>
+            <div class="arm"></div>
+          </div>
+          <canvas id="eq" width="840" height="520" hidden></canvas>
+        </div>
+        <div class="switch">
+          <button id="disc" data-icon="disc" data-label="vinyl_page"></button
+          ><button id="bars" data-icon="eq" data-label="eq_page"></button>
+        </div>
+        <div id="album"></div>
+        <h1 id="current"></h1>
+        <input type="range" id="progress" min="0" step="0.05" max="1" value="0" />
+        <div class="times">
+          <time id="elapsed">00:00</time><small id="status"></small><time id="length">00:00</time>
+        </div>
+        <div class="controls">
+          <button data-icon="repeat" data-label="repeat" id="loop"></button>
+          <button data-icon="previous" data-label="previous" id="previous"></button>
+          <button data-icon="rewind" data-label="rewind_five" id="rewind"></button>
+          <button data-icon="play" data-label="play" id="toggle"></button>
+          <button data-icon="forward" data-label="forward_five" id="forward"></button>
+          <button data-icon="next" data-label="next" id="next"></button>
+          <button data-icon="list" data-label="playlist" id="queue"></button>
+        </div>
+      </section>
+      <aside>
+        <div class="tabs">
+          <button id="local" data-t="playlist"></button
+          ><button id="stories" data-t="online_stories"></button
+          ><button id="close" data-label="back" data-icon="close"></button>
+        </div>
+        <div id="tools"></div>
+        <div id="rows"></div>
+        <div id="foot"></div>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <h2></h2>
+      <div id="content"></div>
+      <footer></footer>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <audio id="audio" preload="metadata"></audio>
+    <script src="config.js"></script>
+    <script src="icons.js"></script>
+    <script src="library.js"></script>
+    <script src="story.js"></script>
+    <script src="player.js"></script>
+  </body>
+</html>
