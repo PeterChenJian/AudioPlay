@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/item_playlist.xml v1.0.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/item_playlist.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-14T13:28+08:00
-     desc: 第一层播放列表卡片行（首字母徽标/名称/曲数/在播标记/⋮）；本轮补头部。 -->
+     updated: 2026-12-15T22:53:39+08:00
+     desc: 在播放列表和在线书籍卡片中预留独立的续播触控区。 -->
 
 <!--
   「选播放列表」卡片。规格取自 M3：corner-medium 12dp、list-item 两行 ≥64dp、
@@ -32,9 +32,9 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
-        android:paddingTop="16dp"
+        android:paddingTop="12dp"
         android:paddingEnd="8dp"
-        android:paddingBottom="16dp">
+        android:paddingBottom="12dp">
 
         <TextView
             android:id="@+id/playlistInitial"
@@ -81,6 +81,16 @@
             android:contentDescription="@string/now_playing_badge"
             android:src="@drawable/ic_check"
             android:visibility="invisible" />
+
+        <ImageButton
+            android:id="@+id/playlistPlayButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/play"
+            android:padding="9dp"
+            android:tint="@color/accent"
+            android:src="@drawable/widget_play" />
 
         <ImageButton
             android:id="@+id/playlistMenuButton"

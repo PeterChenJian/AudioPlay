@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values/strings.xml v1.9.4 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:14:37+08:00
-     desc: 为播放列表增加本地化随机模式名称。 -->
+     updated: 2026-12-15T22:56:38+08:00
+     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">Play</string>
@@ -119,7 +119,7 @@
     <string name="empty_playlist">Empty playlist\nAdd a file or folder to start.</string>
     <string name="empty_playlists">No playlists yet\nTap New to create one.</string>
     <string name="back">Back</string>
-    <string name="playlist_tracks_format">Tracks: %1$d · Tap to play</string>
+    <string name="playlist_tracks_format">Tracks: %1$d</string>
     <string name="scanning">Scanning…</string>
     <string name="added_format">Tracks added: %1$d</string>
     <string name="add_failed">No playable files found</string>
@@ -163,4 +163,5 @@
     <string name="slogan">Just Listen. Nothing Else.</string>
     <string name="brand_full" translatable="false">PPlayer · Pure Player</string>
     <string name="repeat_shuffle">Shuffle</string>
+    <string name="play_loading">Loading, tap to cancel</string>
 </resources>

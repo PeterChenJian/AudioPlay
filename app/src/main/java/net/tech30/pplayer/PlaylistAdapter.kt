@@ -1,7 +1,7 @@
-// PlaylistAdapter.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// PlaylistAdapter.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 按应用语言显示演示列表名称及其首字徽标，迁入 PPlayer 包。
+// updated: 2026-12-15T22:53:39+08:00
+// desc: 分离卡片浏览、续播与管理操作，禁用空列表的播放按钮。
 
 package net.tech30.pplayer
 
@@ -43,6 +43,7 @@ class PlaylistAdapter(private val context: Context) : BaseAdapter() {
     }
 
     /** 整行点击 → 进入该列表。由 Activity 注入。 */
+    var onPlayClick: ((PlaylistModel) -> Unit)? = null
     var onRowClick: ((PlaylistModel) -> Unit)? = null
 
 /** 播放列表条数（无分页，全量常驻）。 */
@@ -74,10 +75,15 @@ class PlaylistAdapter(private val context: Context) : BaseAdapter() {
         val meta = view.findViewById<TextView>(R.id.playlistMeta)
         val badge = view.findViewById<ImageView>(R.id.playlistNowPlaying)
         val rail = view.findViewById<View>(R.id.playlistRail)
+        val play = view.findViewById<ImageButton>(R.id.playlistPlayButton)
         val menu = view.findViewById<ImageButton>(R.id.playlistMenuButton)
 
         val model = items[position]
         name.text = model.displayName(context)
+        play.contentDescription = context.getString(R.string.play) + " · " + name.text
+        play.isEnabled = model.tracks.isNotEmpty()
+        play.alpha = if (play.isEnabled) 1f else 0.35f
+        play.setOnClickListener { onPlayClick?.invoke(model) }
         meta.text = context.getString(R.string.playlist_tracks_format, model.tracks.size)
         val selected = model.id == currentId
         view.isSelected = selected

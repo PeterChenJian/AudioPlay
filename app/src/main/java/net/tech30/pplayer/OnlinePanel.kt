@@ -1,7 +1,7 @@
-// OnlinePanel.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// OnlinePanel.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:18:00+08:00
-// updated: 2026-12-15T22:22:24+08:00
-// desc: 书架按书籍切换播放记录，最后一章移除后通知服务删除记录。
+// updated: 2026-12-15T22:53:39+08:00
+// desc: 为每本已加入的书籍提供直接从保存章节续播的独立按钮。
 
 package net.tech30.pplayer
 
@@ -28,7 +28,7 @@ import org.json.JSONArray
 class OnlinePanel(
     private val activity: Activity,
     private val play: (List<Track>, Int) -> Boolean,
-    private val selectBook: (Int, List<Track>) -> Unit,
+    private val selectBook: (Int, List<Track>, Boolean) -> Unit,
     private val queueChanged: (List<Track>, Set<Int>) -> Unit,
 ) : LinearLayout(activity) {
     private enum class Screen { CATALOG, CHAPTERS, QUEUE, BOOK_QUEUE }
@@ -137,8 +137,12 @@ class OnlinePanel(
         }
         bookAdapter.onRowClick = { model ->
             val id = model.id.toInt()
-            selectBook(id, tracksForBook(id))
+            selectBook(id, tracksForBook(id), false)
             showBookQueue(id)
+        }
+        bookAdapter.onPlayClick = { model ->
+            val id = model.id.toInt()
+            selectBook(id, tracksForBook(id), true)
         }
         bookAdapter.onMenuClick = ::showBookMenu
         chapterAdapter.onSelectionChanged = { renderQueueActions() }

@@ -1,7 +1,7 @@
-// MainActivity.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T22:24:51+08:00
-// desc: 从列表与书架切换时恢复播放，倍速控件联动当前媒体会话。
+// updated: 2026-12-15T22:53:39+08:00
+// desc: 连接列表卡片直接续播并收起侧栏，在主播放键显示加载和取消状态。
 
 package net.tech30.pplayer
 
@@ -360,8 +360,23 @@ class MainActivity : Activity() {
         renderStatus()
     }
 
+    /** 显示可取消的加载圆环，重复刷新时保持旋转相位。@param playing 是否正在播放 @return Unit，无额外异常。 */
     private fun renderPlayPauseIcon(playing: Boolean) {
         val button: ImageButton = binding.playPauseButton
+        if (playback?.isLoading == true) {
+            if (button.animation == null) {
+                button.setImageResource(R.drawable.ic_loading)
+                button.contentDescription = getString(R.string.play_loading)
+                val center = android.view.animation.Animation.RELATIVE_TO_SELF
+                button.startAnimation(android.view.animation.RotateAnimation(0f, 360f, center, 0.5f, center, 0.5f).apply {
+                    duration = 850L
+                    repeatCount = android.view.animation.Animation.INFINITE
+                    interpolator = android.view.animation.LinearInterpolator()
+                })
+            }
+            return
+        }
+        button.clearAnimation()
         button.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         button.contentDescription = getString(if (playing) R.string.pause else R.string.play)
     }
@@ -435,7 +450,10 @@ class MainActivity : Activity() {
                 service.load(tracks, position, autoplay = true)
                 true
             } else false
-        }, selectBook = { id, tracks -> playback?.select("book:$id", tracks) }, queueChanged = { tracks, removed ->
+        }, selectBook = { id, tracks, playNow ->
+            playback?.select("book:$id", tracks, playNow)
+            if (playNow) closeSheet()
+        }, queueChanged = { tracks, removed ->
             val service = playback
             val current = service?.currentTrack
             if (service != null && current?.online != null) {
@@ -505,6 +523,12 @@ class MainActivity : Activity() {
         binding.createPlaylistButton.setOnClickListener { promptCreatePlaylist() }
         playlistAdapter.onMenuClick = { model -> showPlaylistMenu(model) }
         playlistAdapter.onRowClick = { model -> enterPlaylist(model.id) }
+        playlistAdapter.onPlayClick = { model ->
+            library.select(model.id)
+            playback?.select(model.id, model.sortedTracks(), playNow = true)
+            if (tablet != null) showTrackPage()
+            closeSheet()
+        }
 
         binding.addFileButton.setOnClickListener { launchPicker(PickKind.Files) }
         binding.addFolderButton.setOnClickListener { launchPicker(PickKind.Folder) }

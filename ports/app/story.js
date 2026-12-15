@@ -1,7 +1,7 @@
-// ports/app/story.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// ports/app/story.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:22:24+08:00
-// desc: 按书籍划分播放队列与可见章节，授权后恢复书籍播放，删除作品时清理记录。
+// updated: 2026-12-15T22:56:38+08:00
+// desc: 为书籍选择框提供续播入口，在取消播放后停止后续解析请求。
 
 let browse = { kind: 'queue' },
   epoch = 0,
@@ -25,8 +25,13 @@ const properties = (s) =>
   Object.fromEntries(
     Array.from(s.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g), (m) => [m[1].toLowerCase(), m[3]]),
   )
-/** Resolve only chapters marked free by the source. @param {object} track Selected chapter. @returns {Promise<string>} HTTPS URL. @throws Error if disabled or restricted. */
-async function resolveStory(track) {
+/**
+ * Resolve a free chapter, stopping between requests if playback has been cancelled.
+ * @param {object} track Selected chapter.
+ * @param {number|null} request Playback generation, null for independent cache jobs.
+ * @returns {Promise<string>} HTTPS URL. @throws Error on cancellation, denial or invalid source.
+ */
+async function resolveStory(track, request = null) {
   if (!db.consent) throw Error('online_unavailable')
   const path = '/book/' + track.chapter,
     serial = accessGeneration
@@ -35,6 +40,7 @@ async function resolveStory(track) {
     const a = properties(m[1])
     meta[a.name] = a.content
   }
+  if (request !== null && request !== generation) throw Error('cancelled')
   if (meta._b !== track.book || meta._cp !== String(track.number) || !meta._c || !meta._l)
     throw Error('online_changed')
   if (meta._p !== '0' || !db.consent || accessGeneration !== serial) throw Error('online_restricted')
@@ -309,7 +315,9 @@ function storyView() {
     const books = new Map(db.queue.map((item) => ['book:' + item.book, item.title]))
     const picker = select([...books], db.list, (id) => switchList(id))
     picker.setAttribute('aria-label', t('online_queue_short'))
-    tools.append(picker)
+    const bookMenu = el('div', 'book-menu')
+    bookMenu.append(picker, listPlayButton(db.list, books.get(db.list)))
+    tools.append(bookMenu)
   }
   const cleared = new Set()
   items.forEach((item, i) => {

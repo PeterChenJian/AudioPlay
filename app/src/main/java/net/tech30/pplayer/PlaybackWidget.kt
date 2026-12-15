@@ -1,7 +1,7 @@
-// PlaybackWidget.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T22:24:51+08:00
-// desc: 组件与服务共用按列表的进度读取，按稳定曲目标识兼容旧版记录。
+// updated: 2026-12-15T22:50:35+08:00
+// desc: 同步服务加载状态，显示旋转进度条的同时保留中央按钮的取消操作。
 
 package net.tech30.pplayer
 
@@ -82,7 +82,7 @@ class PlaybackWidget : AppWidgetProvider() {
         update(context, appWidgetManager, appWidgetIds, state)
     }
 
-    private data class State(val track: Track?, val playing: Boolean)
+    private data class State(val track: Track?, val playing: Boolean, val loading: Boolean = false)
 
     companion object {
         private var latest: State? = null
@@ -94,7 +94,7 @@ class PlaybackWidget : AppWidgetProvider() {
          * @return Unit，无额外异常
          */
         fun sync(service: PlaybackService, playing: Boolean) {
-            val state = State(service.currentTrack, playing)
+            val state = State(service.currentTrack, playing, playing && service.isLoading)
             latest = state
             val manager = AppWidgetManager.getInstance(service)
             val ids = manager.getAppWidgetIds(ComponentName(service, PlaybackWidget::class.java))
@@ -212,9 +212,14 @@ class PlaybackWidget : AppWidgetProvider() {
                 val cover = artwork
                 if (cover == null) setImageViewResource(R.id.widgetOpen, R.drawable.widget_cover)
                 else setImageViewBitmap(R.id.widgetOpen, cover)
-                setImageViewResource(R.id.widgetToggle, if (state.playing) R.drawable.widget_pause else R.drawable.widget_play)
+                setViewVisibility(R.id.widgetLoading, if (state.loading) android.view.View.VISIBLE else android.view.View.GONE)
+                setImageViewResource(R.id.widgetToggle, when {
+                    state.loading -> android.R.color.transparent
+                    state.playing -> R.drawable.widget_pause
+                    else -> R.drawable.widget_play
+                })
                 setOnClickPendingIntent(R.id.widgetTitle, open)
-                setContentDescription(R.id.widgetToggle, ui.getString(if (state.playing) R.string.pause else R.string.play))
+                setContentDescription(R.id.widgetToggle, ui.getString(if (state.loading) R.string.play_loading else if (state.playing) R.string.pause else R.string.play))
                 setOnClickPendingIntent(R.id.widgetOpen, open)
                 for ((view, action) in listOf(
                     R.id.widgetPrevious to PlaybackService.ACTION_PREVIOUS,

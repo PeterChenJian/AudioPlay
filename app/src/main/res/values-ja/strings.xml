@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ja/strings.xml v1.9.4 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ja/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:14:37+08:00
-     desc: 为播放列表增加本地化随机模式名称。 -->
+     updated: 2026-12-15T22:56:38+08:00
+     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">再生</string>
@@ -118,7 +118,7 @@
     <string name="empty_playlist">空のリストです\nファイルまたはフォルダを追加してください</string>
     <string name="empty_playlists">リストがありません\n新規をタップしてください</string>
     <string name="back">戻る</string>
-    <string name="playlist_tracks_format">%1$d曲 · タップして再生</string>
+    <string name="playlist_tracks_format">%1$d曲</string>
     <string name="scanning">スキャン中…</string>
     <string name="added_format">%1$d曲を追加しました</string>
     <string name="add_failed">再生可能なファイルがありません</string>
@@ -161,4 +161,5 @@
     <string name="widget_description">ホーム画面から再生、一時停止、曲の切り替えができます。</string>
     <string name="slogan">ただ、聴くことに集中。</string>
     <string name="repeat_shuffle">シャッフル</string>
+    <string name="play_loading">読み込み中、タップしてキャンセル</string>
 </resources>

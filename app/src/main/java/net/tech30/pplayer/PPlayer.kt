@@ -1,7 +1,7 @@
-// PPlayer.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// PPlayer.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T22:14:37+08:00
-// desc: 准备完成后按当前列表倍速播放，暂停时设置倍速不启动音频。
+// updated: 2026-12-15T22:57:17+08:00
+// desc: 后台打开本地及网络音源，按播放代次隔离缓冲通知和错误。
 
 package net.tech30.pplayer
 
@@ -33,6 +33,9 @@ class PPlayer(private val context: Context) {
 
     /** 异步准备完成（主线程回调）。失败时 error 非空。 */
     var onReady: ((error: String?) -> Unit)? = null
+
+    /** 仅报告当前媒体的缓冲开始与结束。 */
+    var onBuffering: ((Boolean) -> Unit)? = null
 
     var isPrepared = false
         private set
@@ -70,51 +73,52 @@ class PPlayer(private val context: Context) {
     }
 
     /**
-     * 异步加载外部音频（SAF content URI）。
-     * MediaPlayer 直接吃 content URI，不需要先把文件拷进缓存目录。
+     * 在后台打开外部文件，避免文档提供程序阻塞加载按钮。
+     * @param uri 本地文件或文档地址
+     * @param autoplay 准备完成后是否直接播放
+     * @return Unit，打开失败经 onReady 报告，播放器初始化失败抛出 RuntimeException
      */
-    fun prepare(uri: Uri, autoplay: Boolean = false) {
-        val token = ++generation
-        releasePlayer()
-        val mp = newPlayer(token, autoplay)
-        player = mp
-        try {
-            mp.setDataSource(context, uri)
-            mp.prepareAsync()
-        } catch (e: Exception) {
-            if (token == generation) {
-                releasePlayer()
-                onReady?.invoke(e.message ?: "prepare failed")
-            }
-        }
-    }
+    fun prepare(uri: Uri, autoplay: Boolean = false) = openSource(uri, autoplay, false)
 
     /**
      * 后台打开 HTTP 音频，源准备完成前不暴露给页面控制。
      * @param uri 已解析的 HTTPS 媒体地址
-     * @return Unit，网络错误通过就绪回调报告，无额外异常
+     * @return Unit，网络错误通过就绪回调报告，播放器初始化失败抛出 RuntimeException
      */
-    fun prepareStream(uri: Uri) {
+    fun prepareStream(uri: Uri) = openSource(uri, false, true)
+
+    /**
+     * 将耗时的音源打开操作移出主线程，回到主线程后再验证请求是否仍有效。
+     * @param uri 音源地址
+     * @param autoplay 就绪时是否直接播放
+     * @param remote 是否需要在线来源的请求头
+     * @return Unit，打开错误由 onReady 报告，播放器初始化失败抛出 RuntimeException
+     */
+    private fun openSource(uri: Uri, autoplay: Boolean, remote: Boolean) {
         val token = ++generation
         releasePlayer()
-        val pending = newPlayer(token, autoplay = false)
+        val pending = newPlayer(token, autoplay)
+        val failure = context.getString(if (remote) R.string.online_unavailable else R.string.err_undecodable)
         Thread({
-            val result = runCatching { pending.setDataSource(context, uri, mapOf("User-Agent" to Ting55.USER_AGENT)) }
+            val result = runCatching {
+                if (remote) pending.setDataSource(context, uri, mapOf("User-Agent" to Ting55.USER_AGENT))
+                else pending.setDataSource(context, uri)
+            }
             mainHandler.post {
                 if (token != generation || result.isFailure) {
                     pending.release()
-                    if (token == generation) onReady?.invoke(context.getString(R.string.online_unavailable))
+                    if (token == generation) onReady?.invoke(failure)
                 } else {
                     player = pending
                     try {
                         pending.prepareAsync()
                     } catch (_: Exception) {
                         releasePlayer()
-                        onReady?.invoke(context.getString(R.string.online_unavailable))
+                        onReady?.invoke(failure)
                     }
                 }
             }
-        }, "PPlayer stream source").start()
+        }, "PPlayer audio source").start()
     }
 
     /**
@@ -132,6 +136,13 @@ class PPlayer(private val context: Context) {
                 .build(),
         )
         isLooping = false
+        setOnInfoListener { _, what, _ ->
+            if (token == generation) when (what) {
+                MediaPlayer.MEDIA_INFO_BUFFERING_START -> onBuffering?.invoke(true)
+                MediaPlayer.MEDIA_INFO_BUFFERING_END -> onBuffering?.invoke(false)
+            }
+            false
+        }
         setOnSeekCompleteListener { if (token == generation) seekTarget = null }
         setOnCompletionListener { if (token == generation) onCompletion?.invoke() }
         setOnErrorListener { _, what, extra ->

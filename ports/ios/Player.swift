@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:19:28+08:00
-// desc: 将队列倍速应用于 AVPlayer，区分缓冲与暂停，精确恢复列表进度。
+// updated: 2026-12-15T22:52:14+08:00
+// desc: 观察 AVPlayer 等待状态，时间停滞时也及时通知界面与主屏幕组件。
 
 import UIKit
 import WebKit
@@ -60,6 +60,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
     private var wantsSpectrum = false
     private var previousWidget = ""
     private var coverTask: Task<Void, Never>?
+    private var transportStatus: NSKeyValueObservation?
     private var itemStatus: NSKeyValueObservation?
 
     /// Selects the interface by device family before loading playback controls.
@@ -96,6 +97,9 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 return .success
             }
         }
+        transportStatus = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.tick() }
+        }
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] _ in
             self?.tick()
         }
@@ -125,10 +129,15 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         guard ready else { queued = key; return }
         if key == "play" || key == "pause" || key == "toggle" {
             let play = key == "play" || (key == "toggle" && player.timeControlStatus == .paused)
-            if !play { player.pause(); tick(); return }
+            if !play {
+                if player.currentItem == nil || player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                    emit(["command": "pause"])
+                } else { player.pause(); tick() }
+                return
+            }
             if player.currentItem != nil { begin(); return }
         }
-        emit(["command": key == "play" ? "toggle" : key])
+        emit(["command": key])
     }
 
     /// Start native playback after an explicit command.
@@ -146,7 +155,12 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         guard let item = player.currentItem, generation >= 0 else { return }
         let length = item.duration.seconds
         let now = player.currentTime().seconds
-        guard now.isFinite else { return }
+        guard now.isFinite else {
+            if player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                emit(["gen": generation, "playing": false, "wanted": true])
+            }
+            return
+        }
         let active = player.timeControlStatus == .playing
         emit(["gen": generation, "duration": length.isFinite ? length : 0, "position": now, "playing": active, "wanted": player.timeControlStatus != .paused])
         if active && wantsSpectrum && UIApplication.shared.applicationState == .active, let bands = analysis?.bands(at: now) {
@@ -245,11 +259,14 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 wantsSpectrum = a["eq"] as? Bool == true
                 let name = a["title"] as? String ?? "PPlayer"
                 let playing = a["playing"] as? Bool ?? false
-                if previousWidget != name + String(playing) {
-                    previousWidget = name + String(playing)
+                let loading = a["loading"] as? Bool == true
+                let widgetState = name + String(playing) + String(loading)
+                if previousWidget != widgetState {
+                    previousWidget = widgetState
                     let defaults = UserDefaults(suiteName: Shared.group)
                     defaults?.set(name, forKey: "track")
                     defaults?.set(playing, forKey: "playing")
+                    defaults?.set(loading, forKey: "loading")
                     if let labels = a["labels"] as? [String] { defaults?.set(labels, forKey: "labels") }
                     WidgetCenter.shared.reloadTimelines(ofKind: Shared.kind)
                 }

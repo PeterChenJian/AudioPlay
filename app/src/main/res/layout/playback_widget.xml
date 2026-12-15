@@ -1,7 +1,7 @@
-<!-- playback_widget.xml v1.8.6 | author: Peter | copyright (c) 2026 Peter
+<!-- playback_widget.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T15:03:01+08:00
-     updated: 2026-12-15T18:01:50+08:00
-     desc: 按实测宽高比让方形封面决定组件高度，曲名和播放圆环随高度对齐。 -->
+     updated: 2026-12-15T22:50:35+08:00
+     desc: 在不改变五键尺寸的情况下为中央播放键叠加系统加载动画。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -66,15 +66,27 @@
                     android:background="@android:color/transparent"
                     android:tint="#FFFFFFFF"
                     android:src="@drawable/ic_replay_5" />
-                <ImageButton
-                    android:id="@+id/widgetToggle"
+                <FrameLayout
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@string/play"
-                    android:background="@android:color/transparent"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/widget_play" />
+                    android:layout_height="match_parent">
+                    <ProgressBar
+                        android:id="@+id/widgetLoading"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:indeterminate="true"
+                        android:indeterminateTint="#FFFFFFFF"
+                        android:importantForAccessibility="no"
+                        android:visibility="gone" />
+                    <ImageButton
+                        android:id="@+id/widgetToggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/play"
+                        android:background="@android:color/transparent"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_play" />
+                </FrameLayout>
                 <ImageButton
                     android:id="@+id/widgetForward"
                     android:layout_width="0dp"

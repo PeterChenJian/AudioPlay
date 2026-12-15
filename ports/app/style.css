@@ -1,7 +1,7 @@
-/* ports/app/style.css v1.9.3 | author: Peter | copyright (c) 2026 Peter
+/* ports/app/style.css v1.9.5 | author: Peter | copyright (c) 2026 Peter
    created: 2026-12-15T19:20:51+08:00
-   updated: 2026-12-15T21:13:08+08:00
-   desc: 平板保留桌面双栏，手机按 Android 排列并在横屏时居中切页指示器。 */
+   updated: 2026-12-15T22:54:27+08:00
+   desc: 为本地与在线列表提供固定点击区域，保留名称省略和手机紧凑布局。 */
 * {
   box-sizing: border-box;
 }
@@ -410,7 +410,30 @@ aside {
   display: grid;
   min-width: 0;
   gap: 8px;
-  grid-template-columns: minmax(0, 1fr) 44px auto;
+  grid-template-columns: minmax(0, 1fr) 44px 44px auto;
+}
+.book-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: stretch;
+  gap: 8px;
+}
+:is(.library-menu, .book-menu, .playlist-card) button.list-play {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #0e1719;
+  background: var(--mint);
+  align-self: center;
+}
+:is(.library-menu, .book-menu, .playlist-card) button.list-play svg {
+  width: 23px;
+  height: 23px;
+}
+.phone :is(.playlist-card, .book-menu) button.list-play {
+  background: #ff535d;
+  color: white;
 }
 .library-actions {
   grid-template-columns: 1fr 1fr 1fr;

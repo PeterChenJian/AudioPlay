@@ -1,7 +1,7 @@
-// ports/app/icons.js v1.9.2 | author: Peter | copyright (c) 2026 Peter
+// ports/app/icons.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T20:26:10+08:00
-// desc: 为列表、编辑、导入和排序提供可辨识的工具栏图标。
+// updated: 2026-12-15T22:51:40+08:00
+// desc: 主播放器和迷你窗口共用同尺寸的旋转圆环，状态未变时保持动画连续。
 
 const paths = {
   playlist: 'M3 5H14 M3 10H12 M3 15H9 M19 16V6L22 5 M19 16a3 3 0 1 1-3-3H19',
@@ -27,6 +27,10 @@ const paths = {
 }
 /** Build a control from static path data. @param {string} name Symbol key. @returns {string} Safe SVG. @throws None. */
 function icon(name) {
+  if (name === 'loading') return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M12 3A9 9 0 1 0 21 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">' +
+    '<animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".85s" repeatCount="indefinite"/>' +
+    '</path></svg>'
   const fill = ['play', 'pause', 'previous', 'next'].includes(name)
   const step = name === 'forward' || name === 'rewind'
   return (

@@ -1,7 +1,7 @@
-// ports/desktop/mini.js v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/desktop/mini.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 绑定桌面五键迷你窗口，让它与主播放器共用同一队列。
+// updated: 2026-12-15T22:51:40+08:00
+// desc: 让迷你窗口的播放键与主播放器同步显示加载状态和取消提示。
 
 const keys = ['previous', 'rewind', 'toggle', 'forward', 'next']
 for (const command of keys) {
@@ -19,7 +19,12 @@ playerHost.listen(({ state, cover }) => {
   document.querySelector('#title').textContent = state.title
   keys.forEach((key, i) => {
     const btn = document.getElementById(key)
-    btn.innerHTML = icon(key === 'toggle' ? (state.playing ? 'pause' : 'play') : key)
+    const symbol = key === 'toggle' ? (state.loading ? 'loading' : state.playing ? 'pause' : 'play') : key
+    if (btn.dataset.state !== symbol) {
+      btn.dataset.state = symbol
+      btn.innerHTML = icon(symbol)
+    }
+    btn.setAttribute('aria-label', state.labels[i])
     btn.title = state.labels[i]
   })
 })

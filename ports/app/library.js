@@ -1,7 +1,7 @@
-// ports/app/library.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:16:33+08:00
-// desc: 列表切换与编辑时按稳定 ID 恢复、清理本地及在线进度。
+// updated: 2026-12-15T22:54:27+08:00
+// desc: 列表卡片和桌面选择框提供独立续播按钮，进入播放器时收起侧栏。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
@@ -199,6 +199,25 @@ function reconcile() {
     refresh()
   }
 }
+/**
+ * Create a separate play action for a local list or an authorized book.
+ * @param {string} id Playlist key. @param {string} title Accessible playlist name.
+ * @returns {HTMLButtonElement} Disabled when empty. @throws None.
+ */
+function listPlayButton(id, title) {
+  const play = button(t('play') + ' · ' + title, () => {
+    if (!queueOf(id).length || (id.startsWith('book:') && !db.consent)) return
+    if (!id.startsWith('book:')) db.view = id
+    editing = false
+    selected.clear()
+    document.body.classList.remove('panel')
+    document.body.classList.toggle('collapsed', !overlay())
+    return switchList(id, false, true)
+  }, 'play')
+  play.className = 'list-play'
+  play.disabled = !queueOf(id).length
+  return play
+}
 /** Present phone playlist cards before the track view and keep desktop tools inline. @returns {void} @throws None. */
 function localView() {
   const l = currentList(),
@@ -260,6 +279,7 @@ function localView() {
       entry.classList.add('playlist-card')
       entry.firstChild.textContent = Array.from(listName(list))[0]
       if (list.id === db.list) entry.append(el('span', '', '✓'))
+      entry.append(listPlayButton(list.id, listName(list)))
     })
     return
   }
@@ -268,6 +288,7 @@ function localView() {
   listField.innerHTML = icon('playlist')
   menu.prepend(listField)
   listField.append(picker)
+  listField.after(listPlayButton(l.id, listName(l)))
   create.className = 'library-create'
   edit.insertAdjacentHTML('afterbegin', icon(editing ? 'close' : 'edit'))
   tools.append(menu, actions)

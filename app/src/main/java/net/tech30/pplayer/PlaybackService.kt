@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T22:24:51+08:00
-// desc: 切换队列时分开保存曲目、播放意图、进度、模式与倍速，同时更新系统会话。
+// updated: 2026-12-15T22:57:17+08:00
+// desc: 支持指定列表立即续播，统一音源准备、缓存回退和缓冲时的可取消播放状态。
 
 package net.tech30.pplayer
 
@@ -43,6 +43,8 @@ class PlaybackService : Service() {
     private var resolution: Future<*>? = null
     private var generation = 0
     private var preparing = false
+    private var buffering = false
+    val isLoading get() = playRequested && (preparing || buffering)
     private var usingCache = false
 
     private val bookmark by lazy { getSharedPreferences("playback_resume", MODE_PRIVATE) }
@@ -108,13 +110,18 @@ class PlaybackService : Service() {
      * 在切换前保存旧队列，重复打开当前列表不打断音频。
      * @param id 目标列表标识
      * @param tracks 目标列表有序曲目
+     * @param playNow 点击列表播放键时覆盖历史暂停状态
      * @return Unit，无异常
      */
-    fun select(id: String, tracks: List<Track>) {
-        if (id == listId || (id.startsWith("book:") && !StoryAccess.enabled(this))) return
+    fun select(id: String, tracks: List<Track>, playNow: Boolean = false) {
+        if (id.startsWith("book:") && !StoryAccess.enabled(this)) return
+        if (id == listId) {
+            if (playNow && !playRequested) resumePlayback()
+            return
+        }
         saveProgress()
         val saved = PlaybackResume.read(this, id, tracks)
-        activate(saved, saved.playing)
+        activate(saved, playNow || saved.playing)
     }
 
     /** 恢复列表并释放上一音源。@param saved 列表快照 @param autoplay 播放意图 @return Unit，无异常。 */
@@ -153,12 +160,21 @@ class PlaybackService : Service() {
                 override fun onStop() = pausePlayback()
             })
         }
+        player.onBuffering = { waiting ->
+            if (buffering != waiting) {
+                buffering = waiting
+                if (playRequested) publish()
+            }
+        }
         player.onReady = ready@{ error ->
+            if (error != null) buffering = false
             val episode = currentTrack?.online
             if (error != null && usingCache && episode != null) {
                 usingCache = false
                 ChapterCache.discard(this, episode)
                 if (playRequested) {
+                    preparing = true
+                    publish()
                     resolveEpisode(episode)
                     return@ready
                 }
@@ -173,6 +189,7 @@ class PlaybackService : Service() {
             publish(if (error != null && currentTrack?.online != null) getString(R.string.online_unavailable) else error)
         }
         player.onCompletion = {
+            buffering = false
             currentTrack?.online?.let { ChapterCache.markPlayed(this, it) }
             advance(automatic = true)
         }
@@ -289,6 +306,7 @@ class PlaybackService : Service() {
         resolution?.cancel(true)
         resolution = null
         preparing = false
+        buffering = false
         usingCache = false
     }
 
@@ -380,10 +398,15 @@ class PlaybackService : Service() {
         publish()
     }
 
-    /** 暂停输出并结束前台模式。 */
+    /** 暂停播放或取消尚未完成的请求，保留缓冲前的位置。@return Unit，无额外异常。 */
     private fun pausePlayback() {
+        if (isLoading) {
+            pendingPosition = positionMs
+            savedDuration = durationMs
+            invalidateSource()
+            player.release()
+        } else player.pause()
         playRequested = false
-        player.pause()
         endForeground()
         publish()
     }
@@ -419,6 +442,7 @@ class PlaybackService : Service() {
         if (player.isPlaying) mainHandler.postDelayed(checkpoint, 3000L)
         val state = when {
             error != null -> PlaybackState.STATE_ERROR
+            isLoading -> PlaybackState.STATE_BUFFERING
             player.isPlaying -> PlaybackState.STATE_PLAYING
             playRequested -> PlaybackState.STATE_BUFFERING
             player.isPrepared -> PlaybackState.STATE_PAUSED
@@ -432,7 +456,7 @@ class PlaybackService : Service() {
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                 PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
                 PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP)
-            .setState(state, positionMs.toLong(), if (player.isPlaying) player.speed else 0f)
+            .setState(state, positionMs.toLong(), if (state == PlaybackState.STATE_PLAYING) player.speed else 0f)
             .build())
         if (foreground) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         onChanged?.invoke(error)
@@ -458,8 +482,8 @@ class PlaybackService : Service() {
             .setOngoing(true)
             .addAction(mediaAction(ACTION_PREVIOUS, R.drawable.ic_skip_previous, R.string.previous))
             .addAction(mediaAction(ACTION_TOGGLE,
-                if (playRequested) R.drawable.ic_pause else R.drawable.ic_play,
-                if (playRequested) R.string.pause else R.string.play))
+                if (isLoading) R.drawable.ic_loading else if (playRequested) R.drawable.ic_pause else R.drawable.ic_play,
+                if (isLoading) R.string.play_loading else if (playRequested) R.string.pause else R.string.play))
             .addAction(mediaAction(ACTION_NEXT, R.drawable.ic_skip_next, R.string.next))
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()

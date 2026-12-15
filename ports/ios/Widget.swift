@@ -1,7 +1,7 @@
-// ports/ios/Widget.swift v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Widget.swift v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 在 Apple 主屏幕展示封面和当前曲目，并提供五键操作链接。
+// updated: 2026-12-15T22:52:14+08:00
+// desc: 在系统静态快照中以沙漏表示加载，保留中央按钮的取消链接。
 
 import SwiftUI
 import WidgetKit
@@ -11,6 +11,7 @@ struct Snapshot: TimelineEntry {
     let date = Date()
     let track: String
     let playing: Bool
+    let loading: Bool
     let labels: [String]
     var cover: Data? = nil
 }
@@ -20,7 +21,7 @@ struct Provider: TimelineProvider {
     /// - Parameter context: Gallery context.
     /// - Returns: Sample entry. Does not throw.
     func placeholder(in context: Context) -> Snapshot {
-        Snapshot(track: "PPlayer", playing: false, labels: [])
+        Snapshot(track: "PPlayer", playing: false, loading: false, labels: [])
     }
 
     /// Read the last published state through the shared app group.
@@ -32,6 +33,7 @@ struct Provider: TimelineProvider {
         let group = UserDefaults(suiteName: Shared.group)
         completion(Snapshot(track: group?.string(forKey: "track") ?? "PPlayer",
                             playing: group?.bool(forKey: "playing") ?? false,
+                            loading: group?.bool(forKey: "loading") ?? false,
                             labels: group?.stringArray(forKey: "labels") ?? [], cover: group?.data(forKey: "cover")))
     }
 
@@ -49,7 +51,7 @@ struct MiniPlayer: View {
     let entry: Snapshot
     private let actions = ["previous","rewind","toggle","forward","next"]
     var body: some View {
-        let icons = ["backward.end.fill","gobackward.5",entry.playing ? "pause.circle" : "play.circle","goforward.5","forward.end.fill"]
+        let icons = ["backward.end.fill","gobackward.5",entry.loading ? "hourglass.circle" : (entry.playing ? "pause.circle" : "play.circle"),"goforward.5","forward.end.fill"]
         HStack(spacing: 6) {
             if let data = entry.cover, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56)

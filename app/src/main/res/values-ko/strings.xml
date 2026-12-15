@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ko/strings.xml v1.9.4 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ko/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:14:37+08:00
-     desc: 为播放列表增加本地化随机模式名称。 -->
+     updated: 2026-12-15T22:56:38+08:00
+     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">재생</string>
@@ -118,7 +118,7 @@
     <string name="empty_playlist">목록이 비어 있습니다\n파일이나 폴더를 추가하세요</string>
     <string name="empty_playlists">목록이 없습니다\n새 목록을 탭하세요</string>
     <string name="back">뒤로</string>
-    <string name="playlist_tracks_format">%1$d곡 · 탭하여 재생</string>
+    <string name="playlist_tracks_format">%1$d곡</string>
     <string name="scanning">검색 중…</string>
     <string name="added_format">%1$d곡 추가됨</string>
     <string name="add_failed">재생 가능한 파일이 없습니다</string>
@@ -161,4 +161,5 @@
     <string name="widget_description">홈 화면에서 재생, 일시 정지 및 곡 전환을 제어하세요.</string>
     <string name="slogan">오직 듣는 즐거움.</string>
     <string name="repeat_shuffle">무작위 재생</string>
+    <string name="play_loading">로딩 중, 탭하여 취소</string>
 </resources>

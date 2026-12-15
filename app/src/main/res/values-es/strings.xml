@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-es/strings.xml v1.9.4 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-es/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:14:37+08:00
-     desc: 为播放列表增加本地化随机模式名称。 -->
+     updated: 2026-12-15T22:56:38+08:00
+     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">Reproducir</string>
@@ -119,7 +119,7 @@
     <string name="empty_playlist">Lista vacía\nAñade un archivo o una carpeta.</string>
     <string name="empty_playlists">Sin listas\nPulsa Nueva para crear una.</string>
     <string name="back">Volver</string>
-    <string name="playlist_tracks_format">Pistas: %1$d · Toca para escuchar</string>
+    <string name="playlist_tracks_format">Pistas: %1$d</string>
     <string name="scanning">Buscando…</string>
     <string name="added_format">Pistas añadidas: %1$d</string>
     <string name="add_failed">No hay archivos reproducibles</string>
@@ -162,4 +162,5 @@
     <string name="widget_description">Reproduce, pausa o cambia de pista desde la pantalla de inicio.</string>
     <string name="slogan">Solo escucha. Nada más.</string>
     <string name="repeat_shuffle">Aleatorio</string>
+    <string name="play_loading">Cargando, toca para cancelar</string>
 </resources>

@@ -1,7 +1,7 @@
-// ports/app/player.js v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:22:24+08:00
-// desc: 统一按列表恢复播放意图、进度与模式，忽略失效事件和初始化回写。
+// updated: 2026-12-15T22:56:38+08:00
+// desc: 统一加载、缓冲与直接续播状态，向在线解析传递当前播放请求以忽略旧响应。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
@@ -28,6 +28,7 @@ function translate() {
   document.documentElement.lang = locale()
   for (const b of document.querySelectorAll('[data-t]')) b.textContent = t(b.dataset.t)
   for (const b of document.querySelectorAll('[data-icon]')) {
+    if (b.id === 'toggle') continue
     b.innerHTML = icon(b.dataset.icon)
     b.title = t(b.dataset.label)
     b.setAttribute('aria-label', b.title)
@@ -81,8 +82,13 @@ function refresh() {
   $('current').title = name
   $('status').textContent = t(repeatKeys[db.repeat]) + ' · ' + db.speed + '×'
   $('loop').className = db.repeat === 0 ? '' : db.repeat === 2 ? 'active one' : 'active'
-  $('toggle').innerHTML = icon(playing ? 'pause' : 'play')
-  $('toggle').title = t(playing ? 'pause' : 'play')
+  const loading = wanted && !playing
+  const label = loading ? 'play_loading' : playing ? 'pause' : 'play'
+  if ($('toggle').dataset.state !== label) {
+    $('toggle').dataset.state = label
+    $('toggle').innerHTML = icon(loading ? 'loading' : label)
+  }
+  $('toggle').title = t(label)
   $('toggle').setAttribute('aria-label', $('toggle').title)
   document.body.classList.toggle('playing', playing)
   $('turntable').hidden = db.eq
@@ -94,9 +100,10 @@ function refresh() {
   host.call('status', {
     title: name,
     playing,
+    loading,
     eq: db.eq,
     id: track?.id || '',
-    labels: ['previous', 'rewind_five', playing ? 'pause' : 'play', 'forward_five', 'next'].map((k) =>
+    labels: ['previous', 'rewind_five', label, 'forward_five', 'next'].map((k) =>
       t(k),
     ),
   })
@@ -106,17 +113,44 @@ function refresh() {
   }
   progress()
 }
-/** Start and end a half-second linear fall without changing the last sampled frame. @param {boolean} value Actual playback state. @returns {void} @throws None. */
-function stateChanged(value) {
-  if (playing === value) return
-  playing = value
-  if (value) { wanted = true; progress(true) }
-  if (!value) {
+/**
+ * Keep a pending play request during buffering while suspending the disc and spectrum.
+ * @param {boolean} active Actual playback. @param {boolean} requested Play or resume requested.
+ * @returns {void} No change on duplicate events. @throws DOMException if local storage is full.
+ */
+function stateChanged(active, requested = active) {
+  if (playing === active && wanted === requested) return
+  if (playing && !active) {
     pauseAt = performance.now()
     falling = [...levels]
-    progress(true)
   }
+  playing = active
+  wanted = requested
+  progress(true)
   refresh()
+}
+/** Cancel a pending source or buffered stream and invalidate all late callbacks.
+ * @returns {void} Keeps the last usable cursor. @throws DOMException if local storage is full.
+ */
+function cancelLoading() {
+  ++generation
+  if (!apple && ready) position = audio.currentTime
+  ready = false
+  if (apple) host.call('stop').catch(() => {})
+  else {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  }
+  stateChanged(false)
+}
+/** Reset failed playback for a retry. @param {string} message Localized reason.
+ * @returns {void} Failure is shown inline. @throws DOMException if storage is full.
+ */
+function playbackFailed(message) {
+  ready = false
+  stateChanged(false)
+  notice(message)
 }
 /** Render 18 bands of half-height segments, with a separate yellow treble band. @param {number} now Frame timestamp. @returns {void} @throws None. */
 function spectrum(now) {
@@ -169,15 +203,20 @@ function storyList() {
 }
 /**
  * Switch by list identity and validate the saved track against the current order.
- * @param {string} id Playlist or book key. @param {boolean} force Rebuild even the current queue.
+ * @param {string} id Playlist or book key.
+ * @param {boolean} force Rebuild even the current queue.
+ * @param {boolean} playNow Explicitly resume even if the playlist was paused.
  * @returns {Promise<void>} Source selection completed. @throws DOMException if local storage is full.
  */
-async function switchList(id, force = false) {
+async function switchList(id, force = false, playNow = false) {
   if (id.startsWith('book:') && !db.consent) return
-  if (id === db.list && !force) return
+  if (id === db.list && !force) {
+    if (playNow && !wanted && current()) command('toggle')
+    return
+  }
   const tracks = queueOf(id), saved = db.records[id]
   const valid = saved && tracks.some((x) => x.id === saved.id)
-  await load(id, valid ? saved.id : tracks[0]?.id, !!(valid && saved.playing), valid ? saved.pos : 0)
+  await load(id, valid ? saved.id : tracks[0]?.id, playNow || !!(valid && saved.playing), valid ? saved.pos : 0)
 }
 /**
  * Snapshot before stopping, then replace the selection synchronously so rapid taps cannot cross queues.
@@ -200,12 +239,16 @@ async function load(list, id, autoplay, at) {
     audio.removeAttribute('src')
     audio.load()
   }
-  stateChanged(false)
+  if (playing) {
+    pauseAt = performance.now()
+    falling = [...levels]
+  }
+  playing = false
   if (list !== db.list) {
     db.repeat = saved?.repeat ?? 0
     db.speed = saved?.speed ?? 1
   }
-  wanted = autoplay
+  wanted = Boolean(autoplay && id)
   db.list = list
   db.id = id
   duration = saved && saved.id === id ? saved.duration || 0 : 0
@@ -229,7 +272,7 @@ async function load(list, id, autoplay, at) {
       speed: db.speed,
       autoplay,
     }
-    if (track.chapter && !cached.has(track.chapter)) args.url = await resolveStory(track)
+    if (track.chapter && !cached.has(track.chapter)) args.url = await resolveStory(track, gen)
     if (gen !== generation) return
     if (apple) {
       await host.call('load', JSON.parse(JSON.stringify(args)))
@@ -252,17 +295,13 @@ async function load(list, id, autoplay, at) {
       audio.load()
     }
   } catch (e) {
-    if (gen === generation) {
-      wanted = false
-      progress(true)
-      notice(storyError(e))
-    }
+    if (gen === generation) playbackFailed(track.chapter ? storyError(e) : t('err_undecodable'))
   }
 }
 /** Start the current audio engine. @returns {Promise<void>} Playback attempted. @throws None, player errors are displayed. */
 async function start() {
   const gen = generation
-  wanted = true
+  stateChanged(false, true)
   try {
     if (apple) return await host.call('play')
     if (!ctx) {
@@ -276,11 +315,7 @@ async function start() {
     await ctx.resume()
     if (gen === generation && wanted) await audio.play()
   } catch (e) {
-    if (gen === generation) {
-      wanted = false
-      progress(true)
-      if (e.name !== 'AbortError') notice(t('err_undecodable'))
-    }
+    if (gen === generation && wanted) playbackFailed(t('err_undecodable'))
   }
 }
 /** Clamp a relative or absolute seek to the track. @param {number} to Seconds. @returns {void} @throws None. */
@@ -310,10 +345,10 @@ function step(delta, auto = false) {
 function command(key) {
   if (key === 'toggle') {
     if (!current()) return panel('local')
-    if (playing || wanted) {
-      wanted = false
-      if (!ready) return load(db.list, db.id, false, position)
-      progress(true)
+    if (wanted && !playing) return cancelLoading()
+    if (playing) {
+      if (!apple) position = audio.currentTime
+      stateChanged(false)
       if (apple) host.call('pause')
       else audio.pause()
     } else if (!ready) load(db.list, db.id, true, position)
@@ -331,6 +366,10 @@ function command(key) {
 }
 /** Apply native events to the still-current generation. @param {object} e Host event. @returns {void} @throws None. */
 function nativeEvent(e) {
+  if (e.command === 'play' || e.command === 'pause') {
+    if ((e.command === 'play') !== wanted) command('toggle')
+    return
+  }
   if (e.command) return command(e.command)
   if (e.chapter && job?.item.chapter === e.chapter) {
     job.percent = e.total ? ' ' + Math.floor((e.progress * 100) / e.total) + '%' : ''
@@ -339,23 +378,15 @@ function nativeEvent(e) {
   }
   if (e.gen !== generation) return
   if (e.ended) return step(1, true)
-  if (e.error) {
-    wanted = false
-    progress(true)
-    ready = false
-    stateChanged(false)
-    return notice(t('err_undecodable'))
-  }
+  if (e.error) return playbackFailed(t('err_undecodable'))
   if (e.levels) {
     nativeLevels = e.levels
     return
   }
-  const changed = typeof e.wanted === 'boolean' && wanted !== e.wanted
-  if (changed) wanted = e.wanted
   duration = e.duration || duration
-  position = e.position || 0
-  stateChanged(!!e.playing)
-  progress(changed)
+  if (Number.isFinite(e.position)) position = e.position
+  stateChanged(!!e.playing, !!e.wanted || !!e.playing)
+  progress()
 }
 /**
  * Arrange the existing controls like the native Android handset without duplicating playback state.
@@ -486,10 +517,10 @@ async function boot() {
     }
   }
   if (!apple) {
-    audio.onplaying = () => { if (ready && !audio.paused) stateChanged(true) }
+    audio.onplaying = () => { if (ready && wanted && !audio.paused) stateChanged(true) }
+    audio.onwaiting = () => { if (ready && wanted && !audio.paused) stateChanged(false, true) }
     audio.onpause = () => {
       if (!ready || !audio.paused) return
-      wanted = false
       position = audio.currentTime
       stateChanged(false)
     }
@@ -502,11 +533,7 @@ async function boot() {
     }
     audio.onerror = () => {
       if (audio.hasAttribute('src') && audio.error) {
-        wanted = false
-        progress(true)
-        ready = false
-        stateChanged(false)
-        notice(t('err_undecodable'))
+        playbackFailed(t('err_undecodable'))
       }
     }
     if ('mediaSession' in navigator)
@@ -520,7 +547,7 @@ async function boot() {
       })) {
         try {
           navigator.mediaSession.setActionHandler(action, () => {
-            if ((action === 'play' && playing) || (action === 'pause' && !playing)) return
+            if ((action === 'play' && wanted) || (action === 'pause' && !wanted)) return
             command(key)
           })
         } catch {}

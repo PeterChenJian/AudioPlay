@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.4 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.5 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:25:47+08:00
-// desc: 用真实音频游标构造旧版存档，并验证多列表、跨书籍和重启续播。
+// updated: 2026-12-15T22:56:38+08:00
+// desc: 验证取消延迟响应不会继续解析，覆盖主控与组件加载反馈、列表和书籍直接播放。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -63,6 +63,20 @@ module.exports = async function smoke(win, mini, app, native) {
       ),
       false,
     )
+    await run("audio.play = () => new Promise(resolve => { window.completeStart = resolve });command('toggle')")
+    await wait("wanted && !playing && $('toggle').dataset.state==='play_loading' && !!window.completeStart")
+    await snap('loading')
+    await snap('loading-mini', mini())
+    assert.equal(await run("document.getElementById('toggle').dataset.state", mini()), 'loading')
+    await run("document.getElementById('toggle').click()", mini())
+    await wait("!wanted && !playing && $('toggle').dataset.state==='play'")
+    await run("delete audio.play;window.completeStart();command('toggle')")
+    await wait('ready && playing')
+    await run("audio.dispatchEvent(new Event('waiting'))")
+    await wait("wanted && !playing && $('toggle').dataset.state==='play_loading'")
+    await run("audio.dispatchEvent(new Event('playing'))")
+    await wait("playing && $('toggle').dataset.state==='pause'")
+    await run("command('toggle')")
     await run("seek(0);command('forward')")
     assert.equal(await run('position'), 5)
     await run("command('rewind')")
@@ -120,6 +134,9 @@ module.exports = async function smoke(win, mini, app, native) {
     assert.throws(() => native.source('https://example.org/sample.mp3'))
     await run("panel('local')")
     await snap('library')
+    await run("document.querySelector('.library-menu .list-play').click()")
+    await wait("playing && db.id==='demo_two' && position>=1.9 && !$('library').offsetWidth")
+    await run("command('toggle');command('queue')")
     await run("$('about').click()")
     await wait("$('modal').open && $('content').textContent.includes(CONFIG.info.description)")
     await snap('about')
@@ -161,6 +178,7 @@ module.exports = async function smoke(win, mini, app, native) {
     )
     await run('editing=false;renderList()')
     const oldFetch = global.fetch
+    let holdChapter = true, releaseChapter, resolutions = 0
     global.fetch = async (url, options) => {
       if (url.includes('xmcdn.com'))
         return new Response(await fs.readFile(path.join(__dirname, 'track_three.wav')), {
@@ -169,8 +187,12 @@ module.exports = async function smoke(win, mini, app, native) {
       if (url.endsWith('/tuijian')) return new Response('<a href="/book/42">Fixture</a>')
       if (url.endsWith('/book/42'))
         return new Response('<a href="/book/42-1">One</a><a href="/book/42-2">Two</a>')
-      if (url.endsWith('/nlinka'))
+      if (url.endsWith('/nlinka')) {
+        resolutions++
         return new Response(JSON.stringify({ url: 'https://audio.xmcdn.com/chapter.wav' }))
+      }
+      if (url.endsWith('/book/42-1') && holdChapter)
+        await new Promise((resolve) => { releaseChapter = resolve })
       const n = url.endsWith('-1') ? '1' : '2'
       return new Response(
         Object.entries({ _b: '42', _cp: n, _p: n === '1' ? '0' : '1', _l: 'test', _c: 'fixture' })
@@ -193,9 +215,21 @@ module.exports = async function smoke(win, mini, app, native) {
       await run('resolveStory(db.queue[1]).then(()=>false,e=>e.message)'),
       'online_restricted',
     )
+    await run("window.delayedChapter = load('book:42',db.queue[0].id,true);void 0")
+    await wait("wanted && !playing && $('toggle').dataset.state==='play_loading'")
+    for (let n = 0; !releaseChapter && n < 50; n++) await delay(20)
+    assert.equal(typeof releaseChapter, 'function')
+    await run("command('toggle')")
+    holdChapter = false
+    releaseChapter()
+    await run('window.delayedChapter')
+    assert.equal(resolutions, 0)
+    assert.equal(await run("!playing && !wanted && $('toggle').dataset.state==='play'"), true)
     await run('cacheOne(db.queue[0])')
     assert.deepEqual(await run("host.call('cached')"), ['42-1'])
-    await run("load('book:42',db.queue[0].id,true)")
+    await run("void load('book:42',db.queue[1].id,true)")
+    await wait("!wanted && !playing && $('toggle').dataset.state==='play' && !$('toast').hidden")
+    await run("$('toast').hidden=true;load('book:42',db.queue[0].id,true)")
     await wait('ready && playing && duration>0')
     await run("seek(1);join([{book:'43',chapter:'43-1',title:'Second',number:1,id:'story:43-1'}]);visit({kind:'queue'})")
     /** Select the book using the queue menu. @param {string} id Book key. @returns {Promise<boolean>} Dispatch result. @throws Error on missing control. */
@@ -210,6 +244,9 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("panel('stories')")
     await wait("ready && playing && db.list==='book:42' && position>=1")
     await snap('book-resume')
+    await run("command('toggle');document.querySelector('.book-menu .list-play').click()")
+    await wait("playing && position>=1 && db.list==='book:42' && !document.body.classList.contains('panel')")
+    await run("panel('stories')")
     await run(access + '.click()')
     await wait("!playing && !db.consent && db.list==='demo'")
     await assert.rejects(native.page({ path: '/' }))
@@ -227,6 +264,10 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("$('queue').click()")
     await wait("!!document.querySelector('.playlist-card')")
     await snap('handset-list')
+    await run("seek(2);document.querySelector('.playlist-card .list-play').click()")
+    await wait("playing && position>=1.9 && !document.body.classList.contains('panel')")
+    await run("command('toggle');command('queue')")
+    await wait("!!document.querySelector('.playlist-card')")
     await run("document.querySelector('.playlist-card .item').click()")
     await wait("!!document.querySelector('.library-actions')")
     await run("$('close').click();$('close').click()")
@@ -249,6 +290,7 @@ module.exports = async function smoke(win, mini, app, native) {
     console.log(
       'PASS local import, deduplication, offline catalogue fixtures, restricted chapter, manual cache, opt-out',
     )
+    console.log('PASS loading, mini cancellation, buffering, failed source, direct local and book play')
     console.log('PASS audio, EQ, widget, seeking, consent, per-list and per-book resume, speed, deletion, reload, mobile layout')
     app.exit(0)
   } catch (error) {

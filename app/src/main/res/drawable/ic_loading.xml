@@ -1,0 +1,10 @@
+<!-- ic_loading.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+     created: 2026-12-15T22:50:03+08:00
+     updated: 2026-12-15T22:50:03+08:00
+     desc: 与播放图标等尺寸的缺口圆环，用于旋转显示音源加载进度。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:strokeLineCap="round" android:pathData="M12,3A9,9 0,1 0,21 12" />
+</vector>
