@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.8.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 由 PPlayer 统一接管播放，桌面及通知动作跟随应用标识生成。
+// updated: 2026-12-15T16:49:16+08:00
+// desc: 处理播放队列与桌面前后五秒跳转，限制在当前曲目时长内。
 
 package net.tech30.pplayer
 
@@ -140,7 +140,7 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent): IBinder = LocalBinder(this)
 
     /**
-     * 从桌面或通知处理播控，服务冷启动时先恢复上次曲目。
+     * 处理桌面五秒跳转和常规播控，冷启动先恢复曲目并保留暂停状态。
      * @param intent 通知操作或用于保持服务存活的启动请求
      * @param flags 系统启动标记
      * @param startId 本次启动标识
@@ -157,6 +157,10 @@ class PlaybackService : Service() {
             ACTION_TOGGLE -> toggle()
             ACTION_PREVIOUS -> previous()
             ACTION_NEXT -> advance()
+            ACTION_REWIND, ACTION_FORWARD -> if (durationMs > 0) {
+                val delta = if (action == ACTION_REWIND) -5_000L else 5_000L
+                seek((positionMs + delta).coerceIn(0L, durationMs.toLong()).toInt())
+            }
         }
         if (!foreground) {
             if (Build.VERSION.SDK_INT >= 26) stopForeground(STOP_FOREGROUND_REMOVE)
@@ -444,6 +448,8 @@ class PlaybackService : Service() {
         const val NOTIFICATION_ID = 101
         const val ACTION_TOGGLE = "${BuildConfig.APPLICATION_ID}.TOGGLE"
         const val ACTION_PREVIOUS = "${BuildConfig.APPLICATION_ID}.PREVIOUS"
+        const val ACTION_REWIND = "${BuildConfig.APPLICATION_ID}.REWIND_FIVE"
+        const val ACTION_FORWARD = "${BuildConfig.APPLICATION_ID}.FORWARD_FIVE"
         const val ACTION_NEXT = "${BuildConfig.APPLICATION_ID}.NEXT"
     }
 }

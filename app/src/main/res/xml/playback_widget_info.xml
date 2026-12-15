@@ -1,14 +1,15 @@
-<!-- playback_widget_info.xml v1.7.0 | author: Peter | copyright (c) 2026 Peter
+<!-- playback_widget_info.xml v1.8.4 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T15:03:01+08:00
-     updated: 2026-12-15T15:03:01+08:00
-     desc: 注册可横向缩放的桌面播放器，由播放事件更新，避免定时唤醒。 -->
+     updated: 2026-12-15T16:49:16+08:00
+     desc: 默认占用一行桌面网格，允许旧组件纵向缩小。 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="110dp"
+    android:minHeight="48dp"
     android:minResizeWidth="210dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
-    android:resizeMode="horizontal"
+    android:targetCellHeight="1"
+    android:minResizeHeight="48dp"
+    android:resizeMode="horizontal|vertical"
     android:initialLayout="@layout/playback_widget"
     android:previewLayout="@layout/playback_widget"
     android:description="@string/widget_description"

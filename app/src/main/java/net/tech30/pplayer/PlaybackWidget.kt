@@ -1,7 +1,7 @@
-// PlaybackWidget.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.8.4 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 让桌面组件按应用语言显示 PPlayer 曲名、播控和播放进度，迁入 PPlayer 包。
+// updated: 2026-12-15T16:49:16+08:00
+// desc: 同步紧凑组件的播放状态并绑定五秒快进、后退按钮。
 
 package net.tech30.pplayer
 
@@ -93,7 +93,7 @@ class PlaybackWidget : AppWidgetProvider() {
             String.format(Locale.ROOT, "%02d:%02d", millis / 60000, millis / 1000 % 60)
 
         /**
-         * 按播放器语言绑定品牌、标题、进度和按钮，空列表引导用户打开应用。
+         * 按播放器语言绑定标题、进度和五键播控，空列表引导用户打开应用。
          * @param context 组件或播放服务上下文
          * @param state 当前播放快照
          * @return 可供桌面启动器展示的 RemoteViews，无额外异常
@@ -109,7 +109,8 @@ class PlaybackWidget : AppWidgetProvider() {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE)
             return RemoteViews(context.packageName, R.layout.playback_widget).apply {
-                setTextViewText(R.id.widgetBrand, ui.getString(R.string.app_name))
+                setContentDescription(R.id.widgetRewind, ui.getString(R.string.rewind_five))
+                setContentDescription(R.id.widgetForward, ui.getString(R.string.forward_five))
                 setContentDescription(R.id.widgetPrevious, ui.getString(R.string.previous))
                 setContentDescription(R.id.widgetNext, ui.getString(R.string.next))
                 setTextViewText(R.id.widgetTitle, state.track?.displayTitle(ui) ?: ui.getString(R.string.empty_list_cannot_play))
@@ -120,6 +121,8 @@ class PlaybackWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(R.id.widgetOpen, open)
                 for ((view, action) in listOf(
                     R.id.widgetPrevious to PlaybackService.ACTION_PREVIOUS,
+                    R.id.widgetRewind to PlaybackService.ACTION_REWIND,
+                    R.id.widgetForward to PlaybackService.ACTION_FORWARD,
                     R.id.widgetToggle to PlaybackService.ACTION_TOGGLE,
                     R.id.widgetNext to PlaybackService.ACTION_NEXT,
                 )) setOnClickPendingIntent(view, if (state.track == null) open else control(context, action))
