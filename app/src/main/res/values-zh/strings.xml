@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-zh/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-zh/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:56:38+08:00
-     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
+     updated: 2026-12-15T23:12:08+08:00
+     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
 <resources>
     <string name="app_name">纯听</string>
     <string name="play">播放</string>
@@ -149,7 +149,7 @@
     <string name="language">语言</string>
     <string name="follow_system">跟随系统</string>
     <string name="terms_title">在线有声故事使用条款</string>
-    <string name="terms_body">1. 来源与隐私\n开启后会连接第三方恋听网。该站可收到 IP 地址、搜索词和播放请求，内容与服务由第三方提供。\n\n2. 版权与授权\n作品、录音等权利归作者、演播者及其他权利人。请遵守适用法律、来源平台及各权利人的授权条件和免责声明。仅在获准时收听或手动缓存单章，不得绕过付费或访问限制，未经许可不得复制、传播或商用。\n\n3. 责任与争议\n第三方内容的合法性、准确性和可用性无法保证。各方依法承担相应责任，本条款不排除法定责任。如有侵权争议，请停止使用相关内容、清除缓存并联系来源平台或 peter.chen@30tech.net。\n\n关闭开关会停止在线播放和缓存任务，已缓存文件会保留。</string>
+    <string name="terms_body">1. 来源与隐私\n开启后会连接第三方恋听网。该站可收到 IP 地址、搜索词和播放请求，内容与服务由第三方提供。\n\n2. 版权与授权\n作品、录音等权利归作者、演播者及其他权利人。请遵守适用法律、来源平台及各权利人的授权条件和免责声明。仅在获准时收听或手动缓存单章，不得绕过付费或访问限制，未经许可不得复制、传播或商用。\n\n3. 责任与争议\n第三方内容的合法性、准确性和可用性无法保证。各方依法承担相应责任，本条款不排除法定责任。如有侵权争议，请停止使用相关内容、清除缓存并联系来源平台或 peter.chen@30tech.net。\n\n关闭开关会停止在线播放和缓存任务，已缓存文件会保留。\n\n播放时每本书可临时保留最近一章。暂停或切换列表时保留，播完、同书换章或关闭在线故事时清理。手动缓存不受影响。</string>
     <string name="terms_accept">我已阅读并同意以上全部条款</string>
     <string name="terms_enable">同意并开启</string>
     <string name="demo_name">内置演示</string>

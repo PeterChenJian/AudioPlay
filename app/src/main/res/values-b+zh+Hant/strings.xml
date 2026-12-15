@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-b+zh+Hant/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-b+zh+Hant/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:56:38+08:00
-     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
+     updated: 2026-12-15T23:12:08+08:00
+     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
 <resources>
     <string name="app_name">純聽</string>
     <string name="play">播放</string>
@@ -149,7 +149,7 @@
     <string name="language">語言</string>
     <string name="follow_system">跟隨系統</string>
     <string name="terms_title">線上有聲故事使用條款</string>
-    <string name="terms_body">1. 來源與隱私\n開啟後會連線第三方戀聽網。該站可收到 IP 地址、搜尋詞和播放請求，內容與服務由第三方提供。\n\n2. 版權與授權\n作品、錄音等權利歸作者、演播者及其他權利人。請遵守適用法律、來源平臺及各權利人的授權條件和免責宣告。僅在獲准時收聽或手動快取單章，不得繞過付費或訪問限制，未經許可不得複製、傳播或商用。\n\n3. 責任與爭議\n第三方內容的合法性、準確性和可用性無法保證。各方依法承擔相應責任，本條款不排除法定責任。如有侵權爭議，請停止使用相關內容、清除快取並聯系來源平臺或 peter.chen@30tech.net。\n\n關閉開關會停止線上播放和快取任務，已快取檔案會保留。</string>
+    <string name="terms_body">1. 來源與隱私\n開啟後會連線第三方戀聽網。該站可收到 IP 地址、搜尋詞和播放請求，內容與服務由第三方提供。\n\n2. 版權與授權\n作品、錄音等權利歸作者、演播者及其他權利人。請遵守適用法律、來源平臺及各權利人的授權條件和免責宣告。僅在獲准時收聽或手動快取單章，不得繞過付費或訪問限制，未經許可不得複製、傳播或商用。\n\n3. 責任與爭議\n第三方內容的合法性、準確性和可用性無法保證。各方依法承擔相應責任，本條款不排除法定責任。如有侵權爭議，請停止使用相關內容、清除快取並聯系來源平臺或 peter.chen@30tech.net。\n\n關閉開關會停止線上播放和快取任務，已快取檔案會保留。\n\n播放時每本書可暫存最近一章。暫停或切換列表時保留，播完、同書換章或關閉線上故事時清除。手動快取不受影響。</string>
     <string name="terms_accept">我已閱讀並同意以上全部條款</string>
     <string name="terms_enable">同意並開啟</string>
     <string name="demo_name">內建演示</string>

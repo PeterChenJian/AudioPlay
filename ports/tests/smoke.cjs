@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:56:38+08:00
-// desc: 验证取消延迟响应不会继续解析，覆盖主控与组件加载反馈、列表和书籍直接播放。
+// updated: 2026-12-15T23:05:04+08:00
+// desc: 用带长度的音频响应验证临时文件复用、自然结束、同书替换和手动缓存隔离。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -182,7 +182,7 @@ module.exports = async function smoke(win, mini, app, native) {
     global.fetch = async (url, options) => {
       if (url.includes('xmcdn.com'))
         return new Response(await fs.readFile(path.join(__dirname, 'track_three.wav')), {
-          headers: { 'content-type': 'audio/wav' },
+          headers: { 'content-type': 'audio/wav', 'content-length': String((await fs.stat(path.join(__dirname, 'track_three.wav'))).size) },
         })
       if (url.endsWith('/tuijian')) return new Response('<a href="/book/42">Fixture</a>')
       if (url.endsWith('/book/42'))
@@ -225,11 +225,35 @@ module.exports = async function smoke(win, mini, app, native) {
     await run('window.delayedChapter')
     assert.equal(resolutions, 0)
     assert.equal(await run("!playing && !wanted && $('toggle').dataset.state==='play'"), true)
+    await run("load('book:42',db.queue[0].id,true)")
+    await wait("ready && playing && duration>0")
+    await run("seek(1);command('toggle')")
+    await wait("host.call('listening',{chapter:'42-1'})")
+    assert.deepEqual(await run("host.call('cached')"), [])
+    const previousResolutions = resolutions
+    await run("panel('local')")
+    await wait("db.list==='demo' && ready")
+    await run("panel('stories');command('toggle')")
+    await wait("ready && playing && db.list==='book:42' && position>=1")
+    assert.equal(resolutions, previousResolutions)
+    await run("command('toggle')")
+    assert.equal(await run("host.call('listening',{chapter:'43-1'})"), false)
+    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), true)
+    assert.equal(await run("host.call('listening',{chapter:'42-2'})"), false)
+    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), false)
+    await run("load('book:42',db.queue[0].id,true)")
+    await wait("ready && playing && duration>0")
+    await wait("host.call('listening',{chapter:'42-1'})")
+    await run("seek(duration-0.25)")
+    await wait("db.id==='story:42-2' && !wanted")
+    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), false)
     await run('cacheOne(db.queue[0])')
     assert.deepEqual(await run("host.call('cached')"), ['42-1'])
     await run("void load('book:42',db.queue[1].id,true)")
     await wait("!wanted && !playing && $('toggle').dataset.state==='play' && !$('toast').hidden")
     await run("$('toast').hidden=true;load('book:42',db.queue[0].id,true)")
+    await run("host.call('forgetListening',{book:'42'})")
+    assert.deepEqual(await run("host.call('cached')"), ['42-1'])
     await wait('ready && playing && duration>0')
     await run("seek(1);join([{book:'43',chapter:'43-1',title:'Second',number:1,id:'story:43-1'}]);visit({kind:'queue'})")
     /** Select the book using the queue menu. @param {string} id Book key. @returns {Promise<boolean>} Dispatch result. @throws Error on missing control. */
@@ -290,6 +314,7 @@ module.exports = async function smoke(win, mini, app, native) {
     console.log(
       'PASS local import, deduplication, offline catalogue fixtures, restricted chapter, manual cache, opt-out',
     )
+    console.log('PASS temporary playback cache, no repeat resolution, per-book replacement, completion and manual cache isolation')
     console.log('PASS loading, mini cancellation, buffering, failed source, direct local and book play')
     console.log('PASS audio, EQ, widget, seeking, consent, per-list and per-book resume, speed, deletion, reload, mobile layout')
     app.exit(0)

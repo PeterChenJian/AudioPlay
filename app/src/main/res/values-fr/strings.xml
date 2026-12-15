@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-fr/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-fr/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:56:38+08:00
-     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
+     updated: 2026-12-15T23:12:08+08:00
+     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">Lecture</string>
@@ -150,7 +150,7 @@
     <string name="language">Langue</string>
     <string name="follow_system">Langue du système</string>
     <string name="terms_title">Conditions des récits en ligne</string>
-    <string name="terms_body">1. Source et confidentialité\nActiver cette option vous connecte au service tiers Ting55 qui fournit le contenu et peut recevoir votre adresse IP, vos recherches et vos demandes de lecture.\n\n2. Droits et autorisations\nLes œuvres et enregistrements appartiennent aux auteurs, narrateurs et autres titulaires. Respectez les lois, les conditions et les clauses de responsabilité de la plateforme et de chaque titulaire. Écoutez ou gardez manuellement un chapitre à la fois avec autorisation. Ne contournez aucun paiement ni contrôle. Toute copie, diffusion ou utilisation commerciale non autorisée est interdite.\n\n3. Responsabilité et litiges\nLa légalité, la précision et la disponibilité des contenus tiers ne sont pas garanties. Les obligations légales de chacun subsistent. En cas de litige, cessez toute utilisation, videz le cache et contactez la plateforme ou peter.chen@30tech.net.\n\nLa désactivation arrête la lecture en ligne et les transferts. Les fichiers sont conservés.</string>
+    <string name="terms_body">1. Source et confidentialité\nActiver cette option vous connecte au service tiers Ting55 qui fournit le contenu et peut recevoir votre adresse IP, vos recherches et vos demandes de lecture.\n\n2. Droits et autorisations\nLes œuvres et enregistrements appartiennent aux auteurs, narrateurs et autres titulaires. Respectez les lois, les conditions et les clauses de responsabilité de la plateforme et de chaque titulaire. Écoutez ou gardez manuellement un chapitre à la fois avec autorisation. Ne contournez aucun paiement ni contrôle. Toute copie, diffusion ou utilisation commerciale non autorisée est interdite.\n\n3. Responsabilité et litiges\nLa légalité, la précision et la disponibilité des contenus tiers ne sont pas garanties. Les obligations légales de chacun subsistent. En cas de litige, cessez toute utilisation, videz le cache et contactez la plateforme ou peter.chen@30tech.net.\n\nLa désactivation arrête la lecture en ligne et les transferts. Les fichiers sont conservés.\n\nLe dernier chapitre de chaque livre peut être conservé temporairement. La pause et le changement de livre le conservent. La fin du chapitre, le passage à un autre chapitre du livre ou la désactivation des histoires en ligne effacent la copie temporaire. Les téléchargements manuels sont conservés.</string>
     <string name="terms_accept">Je reconnais avoir lu et accepté toutes les conditions</string>
     <string name="terms_enable">Accepter et activer</string>
     <string name="demo_name">Démo</string>

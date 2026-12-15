@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ko/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ko/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:56:38+08:00
-     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
+     updated: 2026-12-15T23:12:08+08:00
+     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">재생</string>
@@ -149,7 +149,7 @@
     <string name="language">언어</string>
     <string name="follow_system">시스템 기본값</string>
     <string name="terms_title">온라인 이야기 이용약관</string>
-    <string name="terms_body">1. 출처 및 개인정보\n켜면 콘텐츠와 서비스를 제공하는 제3자 Ting55에 연결되며 IP 주소, 검색어 및 재생 요청이 전달될 수 있습니다.\n\n2. 저작권과 허가\n작품 및 녹음의 권리는 저자, 낭독자 등 권리자에게 있습니다. 관련 법률과 플랫폼 및 각 권리자의 이용 조건과 면책 조항을 준수하세요. 허가된 경우에만 재생하거나 한 장씩 직접 저장하세요. 결제 및 접근 제한 우회와 무단 복제, 배포, 상업적 이용은 금지됩니다.\n\n3. 책임 및 분쟁\n제3자 콘텐츠의 적법성, 정확성, 가용성은 보장할 수 없습니다. 각 당사자는 법적 책임을 부담합니다. 권리 분쟁 시 이용을 중지하고 캐시를 삭제한 뒤 플랫폼 또는 peter.chen@30tech.net 으로 연락하세요.\n\n끄면 온라인 재생 및 저장 작업이 중지되며 저장된 파일은 유지됩니다.</string>
+    <string name="terms_body">1. 출처 및 개인정보\n켜면 콘텐츠와 서비스를 제공하는 제3자 Ting55에 연결되며 IP 주소, 검색어 및 재생 요청이 전달될 수 있습니다.\n\n2. 저작권과 허가\n작품 및 녹음의 권리는 저자, 낭독자 등 권리자에게 있습니다. 관련 법률과 플랫폼 및 각 권리자의 이용 조건과 면책 조항을 준수하세요. 허가된 경우에만 재생하거나 한 장씩 직접 저장하세요. 결제 및 접근 제한 우회와 무단 복제, 배포, 상업적 이용은 금지됩니다.\n\n3. 책임 및 분쟁\n제3자 콘텐츠의 적법성, 정확성, 가용성은 보장할 수 없습니다. 각 당사자는 법적 책임을 부담합니다. 권리 분쟁 시 이용을 중지하고 캐시를 삭제한 뒤 플랫폼 또는 peter.chen@30tech.net 으로 연락하세요.\n\n끄면 온라인 재생 및 저장 작업이 중지되며 저장된 파일은 유지됩니다.\n\n책마다 최근 재생한 한 장을 임시 저장할 수 있습니다. 일시 정지하거나 목록을 바꿔도 유지하며 재생 완료, 같은 책의 다른 장 선택 또는 온라인 기능 해제 시 삭제합니다. 직접 저장한 파일은 유지됩니다.</string>
     <string name="terms_accept">위의 모든 약관을 읽고 동의합니다</string>
     <string name="terms_enable">동의하고 켜기</string>
     <string name="demo_name">데모 음악</string>

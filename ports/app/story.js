@@ -1,7 +1,7 @@
-// ports/app/story.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/app/story.js v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:56:38+08:00
-// desc: 为书籍选择框提供续播入口，在取消播放后停止后续解析请求。
+// updated: 2026-12-15T23:03:55+08:00
+// desc: 移除在线书籍时释放临时播放副本，保留用户手动缓存。
 
 let browse = { kind: 'queue' },
   epoch = 0,
@@ -376,6 +376,7 @@ function storyView() {
             async () => {
               if (!(await ask(t('delete'), t('online_remove_book', item.title)))) return
               if (job?.item.book === item.book) await cancelJob(false)
+              await host.call('forgetListening', { book: item.book }).catch(() => {})
               delete db.records['book:' + item.book]
               if (db.lastBook === 'book:' + item.book) delete db.lastBook
               db.queue = db.queue.filter((x) => x.book !== item.book)

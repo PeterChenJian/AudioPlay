@@ -1,7 +1,7 @@
-// PlaybackService.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// PlaybackService.kt v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T15:38:00+08:00
-// updated: 2026-12-15T22:57:17+08:00
-// desc: 支持指定列表立即续播，统一音源准备、缓存回退和缓冲时的可取消播放状态。
+// updated: 2026-12-15T23:11:22+08:00
+// desc: 按手动、临时、在线顺序选取音源，切章和播完后清理，远距离跳转回退时保留目标。
 
 package net.tech30.pplayer
 
@@ -46,6 +46,8 @@ class PlaybackService : Service() {
     private var buffering = false
     val isLoading get() = playRequested && (preparing || buffering)
     private var usingCache = false
+    private var temporary = false
+    private var streamFallback: Uri? = null
 
     private val bookmark by lazy { getSharedPreferences("playback_resume", MODE_PRIVATE) }
     private var pendingPosition = 0
@@ -86,6 +88,7 @@ class PlaybackService : Service() {
 
     /** 删除指定列表的历史。@param id 本地列表或书籍标识 @return Unit，无异常。 */
     fun forget(id: String) {
+        if (id.startsWith("book:")) id.substringAfter(':').toIntOrNull()?.let { ListeningCache.clear(this, it) }
         val edit = bookmark.edit().remove("record:$id")
         if (bookmark.getString("lastBook", null) == id) edit.remove("lastBook")
         edit.apply()
@@ -169,6 +172,18 @@ class PlaybackService : Service() {
         player.onReady = ready@{ error ->
             if (error != null) buffering = false
             val episode = currentTrack?.online
+            if (error != null && temporary && episode != null) {
+                val remote = streamFallback
+                temporary = false
+                streamFallback = null
+                if (remote == null) ListeningCache.clear(this, episode.bookId)
+                if (playRequested) {
+                    preparing = true
+                    publish()
+                    if (remote != null) player.prepareStream(remote) else resolveEpisode(episode)
+                    return@ready
+                }
+            }
             if (error != null && usingCache && episode != null) {
                 usingCache = false
                 ChapterCache.discard(this, episode)
@@ -190,7 +205,10 @@ class PlaybackService : Service() {
         }
         player.onCompletion = {
             buffering = false
-            currentTrack?.online?.let { ChapterCache.markPlayed(this, it) }
+            currentTrack?.online?.let {
+                ListeningCache.clear(this, it.bookId)
+                ChapterCache.markPlayed(this, it)
+            }
             advance(automatic = true)
         }
     }
@@ -290,10 +308,21 @@ class PlaybackService : Service() {
             player.release()
             if (autoplay) {
                 val cached = ChapterCache.file(this, track.online)
-                if (cached != null) {
-                    usingCache = true
-                    player.prepare(uri = Uri.fromFile(cached))
-                } else resolveEpisode(track.online)
+                val recent = ListeningCache.select(this, track.online)
+                val transfer = ListeningCache.pending(track.online)
+                when {
+                    cached != null -> {
+                        usingCache = true
+                        ListeningCache.clear(this, track.online.bookId)
+                        player.prepare(uri = Uri.fromFile(cached))
+                    }
+                    recent != null -> {
+                        temporary = true
+                        player.prepare(uri = Uri.fromFile(recent))
+                    }
+                    transfer != null -> playTransfer(transfer)
+                    else -> resolveEpisode(track.online)
+                }
             } else preparing = false
         } else if (track.isBuiltIn) player.prepare(resId = track.resId)
         else player.prepare(uri = requireNotNull(track.uri))
@@ -308,6 +337,17 @@ class PlaybackService : Service() {
         preparing = false
         buffering = false
         usingCache = false
+        temporary = false
+        streamFallback = null
+    }
+
+    /** 播放临时文件的可用部分，旧系统保留原网络播放路径。@param transfer 正在写入的章节 @return Unit，无额外异常。 */
+    private fun playTransfer(transfer: ListeningCache.Transfer) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            temporary = true
+            streamFallback = transfer.address
+            player.prepareTemporary(transfer)
+        } else player.prepareStream(transfer.address)
     }
 
     /**
@@ -322,7 +362,10 @@ class PlaybackService : Service() {
                 if (token != generation) return@post
                 resolution = null
                 result.fold(
-                    onSuccess = { player.prepareStream(it) },
+                    onSuccess = { address ->
+                        val transfer = ListeningCache.start(applicationContext, episode, address)
+                        if (transfer == null) player.prepareStream(address) else playTransfer(transfer)
+                    },
                     onFailure = { error ->
                         preparing = false
                         playRequested = false
@@ -374,7 +417,7 @@ class PlaybackService : Service() {
      * @return Unit，未准备时暂存，无异常
      */
     fun seek(positionMs: Int) {
-        if (player.isPrepared) player.seekTo(positionMs)
+        if (player.isPrepared) pendingPosition = player.seekTo(positionMs)
         else pendingPosition = positionMs.coerceIn(0, durationMs)
         publish()
     }
@@ -403,6 +446,9 @@ class PlaybackService : Service() {
         if (isLoading) {
             pendingPosition = positionMs
             savedDuration = durationMs
+            if (preparing && streamFallback != null) currentTrack?.online?.let {
+                ListeningCache.clear(this, it.bookId)
+            }
             invalidateSource()
             player.release()
         } else player.pause()

@@ -1,13 +1,14 @@
-// ports/app/player.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:56:38+08:00
-// desc: 统一加载、缓冲与直接续播状态，向在线解析传递当前播放请求以忽略旧响应。
+// updated: 2026-12-15T23:03:55+08:00
+// desc: 先检查手动文件与临时文件，命中时跳过章节解析，播放结束或临时文件损坏时清理。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
 let generation = 0,
   playing = false,
   ready = false,
+  temporaryRead = false,
   wanted = false,
   duration = 0,
   position = db.pos,
@@ -149,6 +150,14 @@ function cancelLoading() {
  */
 function playbackFailed(message) {
   ready = false
+  if (temporaryRead && wanted && current()?.chapter && db.consent) {
+    temporaryRead = false
+    const gen = ++generation
+    host.call('forgetListening', { book: current().book }).then(() => {
+      if (gen === generation && wanted) load(db.list, db.id, true, position)
+    }).catch(() => { if (gen === generation) playbackFailed(message) })
+    return
+  }
   stateChanged(false)
   notice(message)
 }
@@ -233,6 +242,7 @@ async function load(list, id, autoplay, at) {
   const saved = db.records[list]
   at ??= list !== db.list && saved?.id === id ? saved.pos : 0
   ready = false
+  temporaryRead = false
   const stopped = apple ? host.call('stop').catch(() => {}) : null
   if (!apple) {
     audio.pause()
@@ -272,7 +282,12 @@ async function load(list, id, autoplay, at) {
       speed: db.speed,
       autoplay,
     }
-    if (track.chapter && !cached.has(track.chapter)) args.url = await resolveStory(track, gen)
+    if (track.chapter && autoplay) {
+      const hit = await host.call('listening', { chapter: track.chapter }).catch(() => false)
+      if (gen !== generation) return
+      temporaryRead = hit && !cached.has(track.chapter)
+      if (!temporaryRead && !cached.has(track.chapter)) args.url = await resolveStory(track, gen)
+    }
     if (gen !== generation) return
     if (apple) {
       await host.call('load', JSON.parse(JSON.stringify(args)))
@@ -331,7 +346,10 @@ function step(delta, auto = false) {
   const tracks = queueOf(db.list),
     i = tracks.findIndex((x) => x.id === db.id)
   if (!tracks.length) return
-  if (auto && tracks[i]?.chapter && !db.played.includes(db.id)) db.played.push(db.id)
+  if (auto && tracks[i]?.chapter) {
+    host.call('forgetListening', { book: tracks[i].book }).catch(() => {})
+    if (!db.played.includes(db.id)) db.played.push(db.id)
+  }
   let n = auto && db.repeat === 2 ? i : i + delta
   if (db.repeat === 3 && delta > 0 && tracks.length > 1) n = i + 1 + Math.floor(Math.random() * (tracks.length - 1))
   if (n >= tracks.length && auto && !db.repeat) {

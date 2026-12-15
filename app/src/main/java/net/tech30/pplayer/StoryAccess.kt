@@ -1,7 +1,7 @@
-// StoryAccess.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// StoryAccess.kt v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T13:55:08+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 管理在线故事的明确同意，条款更新或关闭后需要重新确认，迁入 PPlayer 包。
+// updated: 2026-12-15T23:02:29+08:00
+// desc: 撤回在线授权时停止临时传输并清理临时文件，保留用户手动缓存。
 
 package net.tech30.pplayer
 
@@ -33,6 +33,7 @@ object StoryAccess {
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences("story_access", Context.MODE_PRIVATE).edit()
             .putInt("revision", if (enabled) TERMS_REVISION else 0).apply()
+        if (!enabled) ListeningCache.clear(context)
     }
 
     /**

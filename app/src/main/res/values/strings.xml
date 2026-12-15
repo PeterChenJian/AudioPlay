@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values/strings.xml v1.9.5 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T22:56:38+08:00
-     desc: 区分列表浏览和播放键操作，提供可取消的加载提示。 -->
+     updated: 2026-12-15T23:12:08+08:00
+     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">Play</string>
@@ -150,7 +150,7 @@
     <string name="language">Language</string>
     <string name="follow_system">System default</string>
     <string name="terms_title">Online story terms</string>
-    <string name="terms_body">1. Source and privacy\nEnabling connects to Ting55, a third party that may receive your IP address, searches and playback requests. It supplies the content and service.\n\n2. Copyright and permission\nAuthors, narrators and other rights holders own the works and recordings. Follow applicable laws and all platform and rights holder terms and disclaimers. Only listen or manually cache individual chapters when authorized. Never bypass payment or access controls. No copying, sharing or commercial use without permission.\n\n3. Liability and disputes\nWe cannot guarantee third-party legality, accuracy or availability. Each party remains liable as required by law. For rights disputes, stop using the content, clear its cache and contact the platform or peter.chen@30tech.net.\n\nTurning this off stops online playback and downloads. Saved files remain.</string>
+    <string name="terms_body">1. Source and privacy\nEnabling connects to Ting55, a third party that may receive your IP address, searches and playback requests. It supplies the content and service.\n\n2. Copyright and permission\nAuthors, narrators and other rights holders own the works and recordings. Follow applicable laws and all platform and rights holder terms and disclaimers. Only listen or manually cache individual chapters when authorized. Never bypass payment or access controls. No copying, sharing or commercial use without permission.\n\n3. Liability and disputes\nWe cannot guarantee third-party legality, accuracy or availability. Each party remains liable as required by law. For rights disputes, stop using the content, clear its cache and contact the platform or peter.chen@30tech.net.\n\nTurning this off stops online playback and downloads. Saved files remain.\n\nPlayback may temporarily keep the most recent chapter of each book. Pausing or switching books keeps it. Finishing the chapter, changing chapters in that book or disabling online stories clears the temporary copy. Manually saved chapters are kept.</string>
     <string name="terms_accept">I have read and agree to all terms above</string>
     <string name="terms_enable">Accept and enable</string>
     <string name="demo_name">Demo tracks</string>

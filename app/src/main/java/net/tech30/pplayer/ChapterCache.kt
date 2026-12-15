@@ -1,7 +1,7 @@
-// ChapterCache.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// ChapterCache.kt v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-14T16:43:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 限定缓存入口为手动选择的单章，检查许可后再调度任务，迁入 PPlayer 包。
+// updated: 2026-12-15T23:07:45+08:00
+// desc: 为临时播放和手动缓存共用音频头校验，识别 RIFF/WAVE 数据。
 
 package net.tech30.pplayer
 
@@ -297,6 +297,7 @@ object ChapterCache {
      */
     fun clearBook(context: Context, bookId: Int): Boolean {
         if (cancellation != null || jobs.values.any { it.state == State.WAITING && it.episode.bookId == bookId }) return false
+        ListeningCache.clear(context, bookId)
         val directory = File(context.noBackupFilesDir, "online_audio")
         worker.execute {
             directory.listFiles { file -> file.name.startsWith("$bookId-") }?.forEach { it.delete() }
@@ -388,9 +389,10 @@ object ChapterCache {
      * @param header 已读取的前 12 字节
      * @return 是否符合受支持音频文件头
      */
-    private fun isAudio(header: ByteArray): Boolean {
+    internal fun isAudio(header: ByteArray): Boolean {
         val magic = String(header, Charsets.US_ASCII)
-        return magic.substring(4, 8) == "ftyp" || magic.startsWith("ID3") ||
+        return (magic.startsWith("RIFF") && magic.endsWith("WAVE")) ||
+            magic.substring(4, 8) == "ftyp" || magic.startsWith("ID3") ||
             magic.startsWith("fLaC") || magic.startsWith("OggS") ||
             (header[0].toInt() and 0xff == 0xff && header[1].toInt() and 0xe0 == 0xe0)
     }

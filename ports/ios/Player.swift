@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:52:14+08:00
-// desc: 观察 AVPlayer 等待状态，时间停滞时也及时通知界面与主屏幕组件。
+// updated: 2026-12-15T23:15:06+08:00
+// desc: 加载可复用的章节音源，资源加载器失败时退回原生播放。
 
 import UIKit
 import WebKit
@@ -181,7 +181,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         if let n = a["demo"] as? String, ["one", "two", "three"].contains(n) {
             url = Bundle.main.resourceURL!.appendingPathComponent("web/track_" + n + ".wav")
         } else if let chapter = a["chapter"] as? String {
-            url = try stories.audio(chapter, remote: a["url"] as? String)
+            url = try stories.audio(chapter, remote: a["url"] as? String, playback: true)
         } else {
             guard let id = a["id"] as? String, id.range(of: #"^[a-f0-9]{64}\.[A-Za-z0-9]+$"#, options: .regularExpression) != nil else { throw URLError(.badURL) }
             url = library.appendingPathComponent(id)
@@ -189,7 +189,10 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         generation = a["gen"] as? Int ?? 0
         titleText = a["title"] as? String ?? "PPlayer"
         let current = generation
-        let item = AVPlayerItem(url: url)
+        let asset: AVURLAsset? = (a["chapter"] as? String).flatMap {
+            a["direct"] as? Bool == true ? nil : stories.playbackAsset($0, url: url)
+        }
+        let item = asset.map { AVPlayerItem(asset: $0) } ?? AVPlayerItem(url: url)
         coverTask?.cancel()
         let shared = UserDefaults(suiteName: Shared.group)
         shared?.removeObject(forKey: "cover")
@@ -213,7 +216,17 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         }
         itemStatus = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             if item.status == .failed {
-                DispatchQueue.main.async { self?.emit(["gen": current, "error": true]) }
+                DispatchQueue.main.async {
+                    guard let self, self.generation == current, self.player.currentItem === item else { return }
+                    if asset != nil {
+                        var direct = a
+                        direct["direct"] = true
+                        let position = self.player.currentTime().seconds
+                        if position.isFinite && position > 0 { direct["at"] = position }
+                        if (try? self.load(direct)) != nil { return }
+                    }
+                    self.emit(["gen": current, "error": true])
+                }
             }
         }
         player.defaultRate = (a["speed"] as? NSNumber)?.floatValue ?? 1

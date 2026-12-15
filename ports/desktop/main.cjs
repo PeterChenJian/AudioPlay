@@ -1,14 +1,14 @@
-// ports/desktop/main.cjs v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/desktop/main.cjs v1.9.6 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 提供桌面窗口、文件选择与按需读取，在线操作受用户同意和单章缓存约束。
+// updated: 2026-12-15T23:03:36+08:00
+// desc: 随播放响应流写入独立临时文件，按书籍复用完整章节并使过期写入失效。
 
 const { app, nativeImage, BrowserWindow, ipcMain, dialog, protocol, net, Menu } = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL, fileURLToPath } = require('node:url')
 const { Readable } = require('node:stream')
-const { createReadStream } = require('node:fs')
+const { createReadStream, existsSync, readdirSync, rmSync, renameSync } = require('node:fs')
 const { createHash, randomUUID } = require('node:crypto')
 const test = !app.isPackaged && !!process.env.PPLAYER_TEST_DIR
 if (test) app.setPath('userData', process.env.PPLAYER_TEST_DIR)
@@ -55,6 +55,77 @@ async function updateCover(id) {
     /* An unreadable picture must not interrupt playback. */
   }
 }
+const recentRoot = path.join(root, 'listening')
+const recent = new Map()
+/**
+ * Isolate playback files from manually saved chapters. Replacing a book invalidates late writers.
+ * @param {string} book Numeric book key.
+ * @param {string} [chapter] Keep only this chapter, or drop the entire book.
+ * @returns {boolean} True for an existing complete temporary file. @throws Error on invalid identifiers.
+ */
+function selectRecent(book, chapter) {
+  if (!/^[1-9]\d{0,9}$/.test(book)) throw Error('invalid book')
+  if (chapter) cacheFile(chapter)
+  const previous = recent.get(book)
+  if (previous?.chapter === chapter && chapter) return existsSync(previous.file)
+  recent.delete(book)
+  const keep = chapter ? chapter + '.audio' : null
+  try {
+    for (const name of readdirSync(recentRoot))
+      if (name.startsWith(book + '-') && name !== keep) rmSync(path.join(recentRoot, name), { force: true })
+  } catch { /* Temporary storage is optional. */ }
+  if (!chapter || !online) return false
+  const file = path.join(recentRoot, keep)
+  recent.set(book, { chapter, file, book })
+  return existsSync(file)
+}
+/** Drop temporary playback files and cancel publication. @returns {void} @throws None. */
+function clearRecent() {
+  recent.clear()
+  try {
+    for (const name of readdirSync(recentRoot)) rmSync(path.join(recentRoot, name), { force: true })
+  } catch { /* The system may have reclaimed this directory. */ }
+}
+/**
+ * Copy a full stream as Chromium consumes it. Partial ranges are never exposed as finished files.
+ * @param {Response} response Public audio response.
+ * @param {object} owner Playback selection at request time.
+ * @returns {ReadableStream} Original bytes with bounded, optional disk writes. @throws None on cache failure.
+ */
+function rememberResponse(response, owner) {
+  const size = Number(response.headers.get('content-length'))
+  const range = response.headers.get('content-range')
+  const complete = response.status === 200 || (response.status === 206 && size > 0 && range === 'bytes 0-' + (size - 1) + '/' + size)
+  if (!owner || !response.body || !complete || size > 268435456 || /text|json|html/.test(response.headers.get('content-type') || ''))
+    return response.body
+  const tmp = owner.file + '.' + randomUUID() + '.part'
+  /** Check ownership before writing or renaming. @returns {boolean} Still current. @throws None. */
+  const live = () => online && recent.get(owner.book) === owner && !existsSync(owner.file) && !existsSync(cacheFile(owner.chapter))
+  /** Forward bytes even if disk writes fail. @yields {Uint8Array} Stream chunks. @throws Error on playback transport failure. */
+  async function* copy() {
+    let output, n = 0
+    try {
+      if (live()) output = await fs.open(tmp, 'wx', 0o600).catch(() => null)
+      for await (const chunk of response.body) {
+        n += chunk.length
+        if (output && (n > 268435456 || !live() || !await output.writeFile(chunk).then(() => true, () => false))) {
+          await output.close().catch(() => {})
+          output = null
+        }
+        yield chunk
+      }
+      if (output && n >= 12 && (!size || n === size)) {
+        await output.close().catch(() => {})
+        output = null
+        if (live()) try { renameSync(tmp, owner.file) } catch { /* Cache eviction is harmless. */ }
+      }
+    } finally {
+      if (output) await output.close().catch(() => {})
+      await fs.rm(tmp, { force: true }).catch(() => {})
+    }
+  }
+  return Readable.toWeb(Readable.from(copy(), { objectMode: false }))
+}
 const media = new Map()
 protocol.registerSchemesAsPrivileged([
   {
@@ -82,22 +153,23 @@ function source(input) {
 }
 /** Resolve user-selected paths without exposing arbitrary file access. @param {object} a Track descriptor. @returns {Promise<string>} Opaque playback URL. @throws Error on missing/disabled source. */
 async function playable(a) {
-  let url,
-    story = !!a.chapter
+  let url, owner
+  const story = !!a.chapter
   if (story) {
     if (!online) throw Error('offline')
-    let file = cacheFile(a.chapter)
-    url = await fs.stat(file).then(
-      () => pathToFileURL(file).href,
-      () => source(a.url),
-    )
+    const file = cacheFile(a.chapter)
+    owner = recent.get(a.chapter.split('-')[0])
+    if (owner?.chapter !== a.chapter) owner = null
+    if (existsSync(file)) url = pathToFileURL(file).href
+    else if (owner && existsSync(owner.file)) url = pathToFileURL(owner.file).href
+    else url = source(a.url)
   } else {
     if (!Object.hasOwn(files, a.id)) throw Error('not imported')
     url = pathToFileURL(files[a.id]).href
   }
   const id = randomUUID()
   media.clear()
-  media.set(id, { url, story })
+  media.set(id, { url, story, owner })
   return 'ppmedia://audio/' + id
 }
 /** Import individual files or recursively enumerate selected folders. @param {boolean} folder Select directories. @returns {Promise<object[]>} Stable references. @throws Error if library cannot be saved. */
@@ -277,12 +349,18 @@ async function invoke(event, key, a = {}) {
     case 'online':
       online = a.enabled === true
       if (!online) {
+        clearRecent()
         for (const c of [...downloads.values(), ...pending]) c.abort()
         for (const [id, m] of media) if (m.story) media.delete(id)
       }
       return
     case 'page':
       return page(a)
+    case 'listening':
+      if (!online) return false
+      return selectRecent(a.chapter.split('-')[0], a.chapter)
+    case 'forgetListening':
+      return selectRecent(a.book)
     case 'source':
       return playable(a)
     case 'cache':
@@ -295,6 +373,7 @@ async function invoke(event, key, a = {}) {
         .filter((n) => /^\d+-\d+\.audio$/.test(n))
         .map((n) => n.slice(0, -6))
     case 'clear':
+      selectRecent(a.book)
       if (!/^\d+$/.test(a.book)) throw Error('invalid book')
       for (const n of await fs.readdir(cacheRoot))
         if (n.startsWith(a.book + '-') && n.endsWith('.audio'))
@@ -331,6 +410,9 @@ app.whenReady().then(async () => {
       : null,
   )
   await fs.mkdir(cacheRoot, { recursive: true })
+  await fs.mkdir(recentRoot, { recursive: true, mode: 0o700 }).catch(() => {})
+  for (const name of await fs.readdir(recentRoot).catch(() => []))
+    if (name.endsWith('.part')) await fs.rm(path.join(recentRoot, name), { force: true }).catch(() => {})
   files = JSON.parse(await fs.readFile(db, 'utf8').catch(() => '{}'))
   protocol.handle('ppmedia', async (req) => {
     const m = media.get(new URL(req.url).pathname.slice(1))
@@ -368,14 +450,14 @@ app.whenReady().then(async () => {
         headers,
       })
     }
-    const r = await net.fetch(m.url, {
+    const r = await (test ? global.fetch : net.fetch)(m.url, {
       headers: range ? { Range: range } : {},
       redirect: 'error',
       signal: req.signal,
     })
     const headers = new Headers(r.headers)
     headers.set('Access-Control-Allow-Origin', '*')
-    return new Response(r.body, { status: r.status, headers })
+    return new Response(rememberResponse(r, m.owner), { status: r.status, headers })
   })
   ipcMain.handle('call', invoke)
   win = windowFor(false)
