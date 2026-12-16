@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/AndroidManifest.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/AndroidManifest.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T16:10:04+08:00
-     desc: 以 PPlayer 主题注册入口、播放服务和桌面组件。 -->
+     updated: 2026-12-16T08:31:54+08:00
+     desc: 保留本地播放与音频频谱权限，移除互联网访问权限。 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 

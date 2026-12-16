@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.6 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T23:15:06+08:00
-// desc: 加载可复用的章节音源，资源加载器失败时退回原生播放。
+// updated: 2026-12-16T08:33:00+08:00
+// desc: 仅从内置资源和已导入文档创建播放项，移除网络音源与缓存桥接。
 
 import UIKit
 import WebKit
@@ -55,7 +55,6 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
     private var completion: NSObjectProtocol?
     private var titleText = ""
     private let library = URL.applicationSupportDirectory.appendingPathComponent("Tracks")
-    private let stories = StoryStore()
     private var analysis: LocalSpectrum?
     private var wantsSpectrum = false
     private var previousWidget = ""
@@ -172,7 +171,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         ]
     }
 
-    /// Prepare a selected local track, cached chapter or authorized public stream.
+    /// Prepare a built-in or imported local track.
     /// - Parameter a: Selection, generation, position and autoplay intent.
     /// - Returns: Void.
     /// - Throws: Invalid identifiers, unavailable files or restricted URLs.
@@ -180,8 +179,6 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         let url: URL
         if let n = a["demo"] as? String, ["one", "two", "three"].contains(n) {
             url = Bundle.main.resourceURL!.appendingPathComponent("web/track_" + n + ".wav")
-        } else if let chapter = a["chapter"] as? String {
-            url = try stories.audio(chapter, remote: a["url"] as? String, playback: true)
         } else {
             guard let id = a["id"] as? String, id.range(of: #"^[a-f0-9]{64}\.[A-Za-z0-9]+$"#, options: .regularExpression) != nil else { throw URLError(.badURL) }
             url = library.appendingPathComponent(id)
@@ -189,10 +186,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
         generation = a["gen"] as? Int ?? 0
         titleText = a["title"] as? String ?? "PPlayer"
         let current = generation
-        let asset: AVURLAsset? = (a["chapter"] as? String).flatMap {
-            a["direct"] as? Bool == true ? nil : stories.playbackAsset($0, url: url)
-        }
-        let item = asset.map { AVPlayerItem(asset: $0) } ?? AVPlayerItem(url: url)
+        let item = AVPlayerItem(url: url)
         coverTask?.cancel()
         let shared = UserDefaults(suiteName: Shared.group)
         shared?.removeObject(forKey: "cover")
@@ -218,13 +212,6 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
             if item.status == .failed {
                 DispatchQueue.main.async {
                     guard let self, self.generation == current, self.player.currentItem === item else { return }
-                    if asset != nil {
-                        var direct = a
-                        direct["direct"] = true
-                        let position = self.player.currentTime().seconds
-                        if position.isFinite && position > 0 { direct["at"] = position }
-                        if (try? self.load(direct)) != nil { return }
-                    }
                     self.emit(["gen": current, "error": true])
                 }
             }
@@ -297,11 +284,11 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 present(picker, animated: true)
                 return
             default:
-                stories.request(key, a: a, reply: replyHandler)
+                replyHandler(nil, "unsupported")
                 return
             }
             replyHandler(true, nil)
-        } catch { replyHandler(nil, "online_unavailable") }
+        } catch { replyHandler(nil, "err_undecodable") }
     }
 
     /// Finish an abandoned file selection.

@@ -1,7 +1,7 @@
-// AppLanguage.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// AppLanguage.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T13:55:08+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 统一系统和应用语言选择，在保留原始曲目数据的同时本地化演示内容，迁入 PPlayer 包。
+// updated: 2026-12-16T08:31:54+08:00
+// desc: 保留内置演示曲目的多语言标题，移除章节格式化。
 
 package net.tech30.pplayer
 
@@ -58,14 +58,11 @@ object AppLanguage {
 }
 
 /**
- * 本地化演示曲目及章节编号，不改写保存在队列中的文件名。
+ * 本地化演示曲目，不改写保存在队列中的文件名。
  * @param context 当前界面或服务上下文
  * @return 显示标题，无额外异常
  */
 fun Track.displayTitle(context: Context): String {
-    online?.let { episode ->
-        episode.bookTitle?.let { return context.getString(R.string.online_track_title, it, episode.number) }
-    }
     return when (resId) {
         R.raw.track_one -> context.getString(R.string.demo_one)
         R.raw.track_two -> context.getString(R.string.demo_two)

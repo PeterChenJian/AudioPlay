@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ko/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ko/strings.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T23:12:08+08:00
-     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
+     updated: 2026-12-16T08:31:54+08:00
+     desc: 提供本地播放器文案，删除在线书目、缓存和授权条款。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">재생</string>
@@ -19,74 +19,6 @@
     <string name="err_undecodable">지원하지 않는 형식이거나 손상된 파일입니다</string>
     <string name="import_summary">추가 %1$d · 암호화 %2$d · 읽기 실패 %3$d</string>
     <string name="playback_channel">오디오 재생</string>
-    <string name="online_local_tab">내 목록</string>
-    <string name="online_queue">온라인 목록</string>
-    <string name="online_queue_short">대기열</string>
-    <string name="online_recommended">추천</string>
-    <string name="online_categories">분류</string>
-    <string name="online_top">Top</string>
-    <string name="online_search">검색</string>
-    <string name="online_search_hint">제목, 저자 또는 낭독자</string>
-    <string name="online_results">“%1$s” 검색 결과</string>
-    <string name="online_rank_title">%1$s 인기 순위</string>
-    <string name="online_previous_page">이전</string>
-    <string name="online_next_page">다음</string>
-    <string name="online_page">%1$d페이지</string>
-    <string name="online_empty_results">작품을 찾을 수 없습니다</string>
-    <string name="online_loading">Ting55에 연결 중…</string>
-    <string name="online_retry">다시 시도</string>
-    <string name="online_forbidden">Ting55에서 요청을 거부했습니다. 나중에 다시 시도하세요</string>
-    <string name="online_changed">Ting55 페이지를 읽을 수 없습니다</string>
-    <string name="online_unavailable">온라인 콘텐츠를 사용할 수 없습니다. 연결을 확인하세요</string>
-    <string name="online_restricted">Ting55에서 이 장의 사용 권한을 받아야 합니다</string>
-    <string name="online_chapter">제%1$d장</string>
-    <string name="online_track_title">%1$s · 제%2$d장</string>
-    <plurals name="online_chapters">
-        <item quantity="other">총 %d개 장에서 선택</item>
-    </plurals>
-    <string name="online_add_selected">선택 추가</string>
-    <string name="online_add_book">전체 추가</string>
-    <string name="online_add_chapters">장 추가</string>
-    <string name="online_chapter_joined">제%1$d장 · 추가됨</string>
-    <string name="online_cache_one">저장</string>
-    <string name="online_cache_cancel">저장 취소</string>
-    <string name="online_cache_list">저장 목록</string>
-    <string name="online_cache_list_empty">저장 목록이 비어 있습니다</string>
-    <string name="online_cache_close">닫기</string>
-    <string name="online_cache_pause">일시 정지</string>
-    <string name="online_cache_resume">재개</string>
-    <string name="online_cache_paused">일시 정지됨</string>
-    <string name="online_cache_paused_summary">일시 정지 · %1$d/%2$d 저장됨</string>
-    <string name="online_cache_task_cancelled">취소됨</string>
-    <string name="online_cache_already_queued">이미 저장했거나 대기 중입니다</string>
-    <string name="online_cache_clear">이 책의 캐시 삭제</string>
-    <string name="online_cache_clear_confirm">“%1$s”의 오프라인 음원을 지울까요? 목록은 유지됩니다.</string>
-    <string name="online_cache_progress">저장 중 %1$d/%2$d · 실패 %3$d</string>
-    <string name="online_cache_summary">저장됨 %1$d/%2$d · 실패 %3$d</string>
-    <string name="online_cache_cancelled">취소됨 · %1$d개 유지</string>
-    <string name="online_cache_space">저장 공간 부족</string>
-    <string name="online_cache_too_large">장 크기 제한 초과</string>
-    <string name="online_played">재생함</string>
-    <string name="online_unplayed">미재생</string>
-    <string name="online_cached">저장됨</string>
-    <string name="online_not_cached">저장 안 됨</string>
-    <string name="online_cache_pending">대기 중</string>
-    <string name="online_cache_downloading">저장 중</string>
-    <string name="online_cache_retrying">재시도 대기 중</string>
-    <string name="online_cache_failed">실패</string>
-    <string name="online_cache_retry">재시도</string>
-    <string name="online_cache_percent">%1$d%%</string>
-    <string name="online_cache_accessibility">저장 진행률 %1$s</string>
-    <string name="online_rate_limited">요청이 너무 많습니다. 나중에 다시 시도하세요</string>
-    <string name="online_cache_cooldown">잠시 후 다시 시도하세요</string>
-    <string name="online_chapter_state">%1$s · %2$s</string>
-    <string name="online_added">%1$d개 장 추가됨</string>
-    <string name="online_empty_queue">대기열이 비어 있습니다</string>
-    <string name="online_choose_book">책을 선택하면 장이 표시됩니다</string>
-    <string name="online_remove_book">대기열에서 “%1$s” 및 모든 장을 삭제할까요?</string>
-    <plurals name="online_saved_chapters">
-        <item quantity="other">추가한 장 %d개</item>
-    </plurals>
     <string name="unknown_track">알 수 없는 곡</string>
     <string name="play_failed_format">재생할 수 없음: %1$s</string>
     <string name="version_footer">버전 %1$s</string>
@@ -145,18 +77,12 @@
     <string name="sort_changed_format">정렬: %1$s</string>
     <string name="vinyl_page">레코드. 왼쪽으로 밀어 스펙트럼 보기</string>
     <string name="eq_page">스펙트럼. 오른쪽으로 밀어 레코드 보기</string>
-    <string name="online_stories">온라인 이야기</string>
     <string name="language">언어</string>
     <string name="follow_system">시스템 기본값</string>
-    <string name="terms_title">온라인 이야기 이용약관</string>
-    <string name="terms_body">1. 출처 및 개인정보\n켜면 콘텐츠와 서비스를 제공하는 제3자 Ting55에 연결되며 IP 주소, 검색어 및 재생 요청이 전달될 수 있습니다.\n\n2. 저작권과 허가\n작품 및 녹음의 권리는 저자, 낭독자 등 권리자에게 있습니다. 관련 법률과 플랫폼 및 각 권리자의 이용 조건과 면책 조항을 준수하세요. 허가된 경우에만 재생하거나 한 장씩 직접 저장하세요. 결제 및 접근 제한 우회와 무단 복제, 배포, 상업적 이용은 금지됩니다.\n\n3. 책임 및 분쟁\n제3자 콘텐츠의 적법성, 정확성, 가용성은 보장할 수 없습니다. 각 당사자는 법적 책임을 부담합니다. 권리 분쟁 시 이용을 중지하고 캐시를 삭제한 뒤 플랫폼 또는 peter.chen@30tech.net 으로 연락하세요.\n\n끄면 온라인 재생 및 저장 작업이 중지되며 저장된 파일은 유지됩니다.\n\n책마다 최근 재생한 한 장을 임시 저장할 수 있습니다. 일시 정지하거나 목록을 바꿔도 유지하며 재생 완료, 같은 책의 다른 장 선택 또는 온라인 기능 해제 시 삭제합니다. 직접 저장한 파일은 유지됩니다.</string>
-    <string name="terms_accept">위의 모든 약관을 읽고 동의합니다</string>
-    <string name="terms_enable">동의하고 켜기</string>
     <string name="demo_name">데모 음악</string>
     <string name="demo_one">다장조 아르페지오</string>
     <string name="demo_two">가단조 하행</string>
     <string name="demo_three">5음 음계</string>
-    <string name="online_cache_busy">저장이 끝날 때까지 기다리거나 먼저 취소하세요.</string>
     <string name="widget_add">위젯 추가</string>
     <string name="widget_description">홈 화면에서 재생, 일시 정지 및 곡 전환을 제어하세요.</string>
     <string name="slogan">오직 듣는 즐거움.</string>

@@ -1,7 +1,7 @@
-// ports/app/library.js v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:54:27+08:00
-// desc: 列表卡片和桌面选择框提供独立续播按钮，进入播放器时收起侧栏。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 仅恢复本地清单与播放记录，移除来源切换状态。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
@@ -34,16 +34,13 @@ const initial = {
   repeat: 0,
   lang: '',
   eq: false,
-  consent: false,
-  queue: [],
-  played: [],
   records: {},
   speed: 1,
 }
-const db = { ...initial, ...JSON.parse(localStorage.getItem('player') || '{}') }
-let accessGeneration = 0
-let tab = 'local',
-  toastTimer,
+const stored = JSON.parse(localStorage.getItem('player') || '{}')
+const db = Object.fromEntries(Object.entries(initial).map(([key, fallback]) => [key, stored[key] ?? fallback]))
+db.records = Object.fromEntries(db.lists.filter((list) => db.records[list.id]).map((list) => [list.id, db.records[list.id]]))
+let toastTimer,
   selected = new Set(),
   editing = false
 /** Persist settings and the playback cursor. @returns {void} @throws DOMException if local storage is full. */
@@ -85,7 +82,7 @@ function button(label, fn, symbol) {
   b.onclick = () =>
     Promise.resolve()
       .then(fn)
-      .catch(() => notice(t('online_unavailable')))
+      .catch(() => notice(t('err_undecodable')))
   return b
 }
 /** Build a selection menu. @param {Array} entries Key and display text. @param {string} value Current key. @param {Function} change Callback. @returns {HTMLSelectElement} Selector. @throws None. */
@@ -108,7 +105,7 @@ function ask(title, text = '', type = 'confirm', value = '') {
   return new Promise((resolve) => {
     let result = false
     const input = el('input')
-    const ok = button(t(type === 'terms' ? 'terms_enable' : 'ok'), () => {
+    const ok = button(t('ok'), () => {
       result = type === 'input' ? input.value.trim() : true
       if (result) modal.close()
     })
@@ -126,14 +123,6 @@ function ask(title, text = '', type = 'confirm', value = '') {
         if (e.key === 'Enter') ok.click()
       }
     }
-    if (type === 'terms') {
-      input.type = 'checkbox'
-      const label = el('label', '', t('terms_accept'))
-      label.prepend(input)
-      content.append(label)
-      ok.disabled = true
-      input.onchange = () => (ok.disabled = !input.checked)
-    }
     if (type !== 'info') footer.append(button(t('cancel'), () => modal.close()))
     footer.append(ok)
     modal.onclose = () => resolve(result)
@@ -145,20 +134,16 @@ function ask(title, text = '', type = 'confirm', value = '') {
 const titleOf = (x) =>
   x?.demo
     ? t(x.id)
-    : x?.chapter
-      ? t('online_track_title', x.title, x.number)
-      : x?.title || t('unknown_track')
+    : x?.title || t('unknown_track')
 /** Resolve a list name. @param {object} l Playlist. @returns {string} Name. @throws None. */
 const listName = (l) => l?.name || t('demo_name')
 /** Read the selected local list. @returns {object} Playlist. @throws None. */
 const currentList = () => db.lists.find((l) => l.id === db.view) || db.lists[0]
 /** Look up tracks. @param {string} id Queue id. @returns {Array} Tracks. @throws None. */
-const queueOf = (id) => id.startsWith('book:')
-  ? db.queue.filter((x) => 'book:' + x.book === id)
-  : db.lists.find((l) => l.id === id)?.tracks || []
+const queueOf = (id) => db.lists.find((l) => l.id === id)?.tracks || []
 /** Resolve the playing track. @returns {object|undefined} Track if present. @throws None. */
 const current = () => queueOf(db.list).find((x) => x.id === db.id)
-/** Add a track or search result row. @param {string} name Primary text. @param {string} info Supporting text. @param {Function} play Click. @param {number} index Position. @param {boolean} active Current status. @returns {HTMLElement} Appended row. @throws None. */
+/** Add a local track row. @param {string} name Primary text. @param {string} info Supporting text. @param {Function} play Click. @param {number} index Position. @param {boolean} active Current status. @returns {HTMLElement} Appended row. @throws None. */
 function row(name, info, play, index, active = false) {
   const r = el('div', 'row' + (active ? ' active' : '')),
     b = button(name, play)
@@ -191,7 +176,6 @@ function reconcile() {
   if (!current()) {
     delete db.records[db.list]
     if (queueOf(db.list).length) load(db.list, queueOf(db.list)[0].id, false)
-    else if (db.list.startsWith('book:')) switchList(storyList())
     else switchList(currentList().id, true)
   } else {
     save()
@@ -200,14 +184,14 @@ function reconcile() {
   }
 }
 /**
- * Create a separate play action for a local list or an authorized book.
+ * Create a separate play action for a local list.
  * @param {string} id Playlist key. @param {string} title Accessible playlist name.
  * @returns {HTMLButtonElement} Disabled when empty. @throws None.
  */
 function listPlayButton(id, title) {
   const play = button(t('play') + ' · ' + title, () => {
-    if (!queueOf(id).length || (id.startsWith('book:') && !db.consent)) return
-    if (!id.startsWith('book:')) db.view = id
+    if (!queueOf(id).length) return
+    db.view = id
     editing = false
     selected.clear()
     document.body.classList.remove('panel')
@@ -397,17 +381,13 @@ function localView() {
 function renderList() {
   const pos = $('rows').scrollTop
   for (const id of ['tools', 'rows', 'foot']) $(id).replaceChildren()
-  for (const id of ['local', 'stories']) $(id).classList.toggle('active', tab === id)
-  if (tab === 'local') localView()
-  else storyView()
+  localView()
   $('rows').scrollTop = pos
 }
 /** Open the phone picker or reveal the desktop sidebar. @param {string} next Section key. @returns {void} @throws None. */
 function panel(next) {
   if (phone && next === 'local') picking = true
-  tab = next
   if (next === 'local') switchList(currentList().id)
-  else if (db.consent) switchList(storyList())
   document.body.classList.remove('collapsed')
   document.body.classList.toggle('panel', overlay())
   $('rows').scrollTop = 0

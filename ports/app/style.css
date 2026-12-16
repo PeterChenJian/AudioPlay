@@ -1,7 +1,7 @@
-/* ports/app/style.css v1.9.5 | author: Peter | copyright (c) 2026 Peter
+/* ports/app/style.css v1.9.8 | author: Peter | copyright (c) 2026 Peter
    created: 2026-12-15T19:20:51+08:00
-   updated: 2026-12-15T22:54:27+08:00
-   desc: 为本地与在线列表提供固定点击区域，保留名称省略和手机紧凑布局。 */
+   updated: 2026-12-16T08:35:46+08:00
+   desc: 桌面侧栏使用列表标题，手机仅在返回栏显示一次标题。 */
 * {
   box-sizing: border-box;
 }
@@ -412,13 +412,7 @@ aside {
   gap: 8px;
   grid-template-columns: minmax(0, 1fr) 44px 44px auto;
 }
-.book-menu {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: stretch;
-  gap: 8px;
-}
-:is(.library-menu, .book-menu, .playlist-card) button.list-play {
+:is(.library-menu, .playlist-card) button.list-play {
   border-radius: 50%;
   width: 44px;
   height: 44px;
@@ -427,11 +421,11 @@ aside {
   background: var(--mint);
   align-self: center;
 }
-:is(.library-menu, .book-menu, .playlist-card) button.list-play svg {
+:is(.library-menu, .playlist-card) button.list-play svg {
   width: 23px;
   height: 23px;
 }
-.phone :is(.playlist-card, .book-menu) button.list-play {
+.phone .playlist-card button.list-play {
   background: #ff535d;
   color: white;
 }
@@ -516,89 +510,6 @@ aside {
 }
 #foot:empty {
   display: none;
-}
-.access-card {
-  background: linear-gradient(120deg, #21292f, #202129 78%);
-  border: 1px solid #ffffff1a;
-  border-radius: 16px;
-  min-width: 0;
-}
-.access-switch {
-  width: 100%;
-  min-height: 62px;
-  padding: 12px 14px;
-  gap: 10px;
-  border-radius: 15px;
-  text-align: left;
-}
-.access-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 11px;
-  color: var(--mint);
-  background: #62ead515;
-}
-.access-switch strong {
-  flex: 1;
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.access-state {
-  color: #b7bbc7;
-  font-size: 13px;
-}
-.access-track {
-  flex: none;
-  width: 48px;
-  height: 28px;
-  border-radius: 16px;
-  background: #606677;
-  padding: 4px;
-  transition: background .18s;
-}
-.access-track::before {
-  content: '';
-  display: block;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 4px #0005;
-  transition: transform .18s;
-}
-.access-switch[aria-checked=true] .access-track {
-  background: var(--mint);
-}
-.access-switch[aria-checked=true] .access-track::before {
-  transform: translateX(20px);
-  background: #103934;
-}
-.access-switch[aria-checked=true] .access-state {
-  color: var(--mint);
-}
-.access-details {
-  border-top: 1px solid #ffffff14;
-  margin: 0 16px;
-  padding: 12px 0 6px;
-  font-size: 13px;
-}
-.access-details p {
-  margin: 0;
-  color: #c1c6d0;
-  line-height: 1.7;
-}
-.access-details button {
-  color: var(--mint);
-  margin-left: -8px;
-  min-height: 40px;
-  text-align: left;
-}
-.access-details button::after {
-  content: '›';
-  font-size: 18px;
 }
 .bar {
   gap: 4px;
@@ -919,8 +830,7 @@ body.phone {
 .phone-heading { padding: 12px 16px 2px; }
 .phone-heading b { flex: 1; font-size: 18px; }
 .phone #close { display: flex; min-height: 44px; margin: 0; }
-.phone .tabs { padding: 4px 12px; }
-.phone .tabs button { flex: 1; background: none; }
+.phone .tabs { display: none; }
 .phone-create { justify-self: start; color: var(--mint); }
 .phone .playlist-card {
   background: #2b2930;
@@ -938,7 +848,6 @@ body.phone {
   height: 40px;
   font-size: 17px;
 }
-.phone .access-switch[aria-checked=true] .access-track::before { background: white; }
 .phone footer button.accent { color: #260206 !important; }
 @media (max-height: 500px) and (orientation: landscape) {
   .phone .deck { display: grid; grid-template-columns: 41% 59%; grid-template-rows: 1fr 30px; }

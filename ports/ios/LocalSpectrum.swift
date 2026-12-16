@@ -1,7 +1,7 @@
-// ports/ios/LocalSpectrum.swift v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/LocalSpectrum.swift v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 在 iPhone 和 iPad 读取本地音频窗口，生成十八个频段的能量。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 分析内置与导入音频的频谱，移除过时的章节缓存说明。
 
 import AVFoundation
 
@@ -12,7 +12,7 @@ final class LocalSpectrum {
     private let window: [Float] = (0..<1024).map { 0.5 - 0.5 * cos(Float($0) * 2 * .pi / 1023) }
 
     /// Prepare a read-only PCM window for local playback.
-    /// - Parameter url: Imported file, demo or cached chapter.
+    /// - Parameter url: Imported file or built-in demo.
     /// - Returns: Nil for unavailable decoders. Does not throw.
     init?(url: URL) {
         guard let input = try? AVAudioFile(forReading: url),

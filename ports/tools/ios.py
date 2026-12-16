@@ -1,7 +1,7 @@
-# ports/tools/ios.py v1.9.0 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/ios.py v1.9.8 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-15T19:20:51+08:00
-# desc: 在本机生成含播放器及 WidgetKit 扩展的 Xcode 工程和未签名构建入口。
+# updated: 2026-12-16T08:33:00+08:00
+# desc: 生成仅含本地播放器与组件的 Apple 工程，移除网络模块引用。
 
 from pathlib import Path
 import hashlib
@@ -68,13 +68,13 @@ def settings(key,values):
     return obj(key+'Config','XCConfigurationList',buildConfigurations=ids,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 
 refs={}
-for file,kind in [('Player.swift','sourcecode.swift'),('Widget.swift','sourcecode.swift'),('Shared.swift','sourcecode.swift'),('StoryStore.swift','sourcecode.swift'),('LocalSpectrum.swift','sourcecode.swift'),('web','folder'),('Assets.xcassets','folder.assetcatalog'),('Player.plist','text.plist.xml'),('Widget.plist','text.plist.xml'),('Player.entitlements','text.plist.entitlements')]:
+for file,kind in [('Player.swift','sourcecode.swift'),('Widget.swift','sourcecode.swift'),('Shared.swift','sourcecode.swift'),('LocalSpectrum.swift','sourcecode.swift'),('web','folder'),('Assets.xcassets','folder.assetcatalog'),('Player.plist','text.plist.xml'),('Widget.plist','text.plist.xml'),('Player.entitlements','text.plist.entitlements')]:
     refs[file]=obj(file,'PBXFileReference',path=file,lastKnownFileType=kind,sourceTree='<group>')
 products=[]
 targets=[]
 for target,suffix,kind,sources,resources in [
     ('Widget','.appex','app-extension',['Widget.swift','Shared.swift'],['Assets.xcassets']),
-    ('Player','.app','application',['Player.swift','StoryStore.swift','LocalSpectrum.swift','Shared.swift'],['web','Assets.xcassets'])]:
+    ('Player','.app','application',['Player.swift','LocalSpectrum.swift','Shared.swift'],['web','Assets.xcassets'])]:
     app=target=='Player'
     product=name if app else name+'Widget'
     ref=obj(product+suffix,'PBXFileReference',explicitFileType='wrapper.application' if app else 'wrapper.app-extension',includeInIndex=0,path=product+suffix,sourceTree='BUILT_PRODUCTS_DIR')

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/item_track.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/item_track.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T16:10:04+08:00
-     desc: 从 PPlayer 包加载章节下载进度视图。 -->
+     updated: 2026-12-16T08:31:54+08:00
+     desc: 本地音轨行移除下载进度及缓存按钮。 -->
 
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -47,43 +47,6 @@
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/trackCacheSlot"
-        android:layout_width="58dp"
-        android:layout_height="48dp"
-        android:visibility="gone">
-
-        <Button
-            android:id="@+id/trackCacheButton"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackground"
-            android:focusable="false"
-            android:minWidth="0dp"
-            android:padding="0dp"
-            android:text="@string/online_cache_one"
-            android:textColor="@color/accent"
-            android:textSize="13sp" />
-
-        <net.tech30.pplayer.CacheProgressView
-            android:id="@+id/trackCacheProgress"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_gravity="center"
-            android:importantForAccessibility="yes"
-            android:visibility="gone" />
-
-        <ProgressBar
-            android:id="@+id/trackCacheSpinner"
-            style="?android:attr/progressBarStyleSmall"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/online_cache_downloading"
-            android:indeterminateTint="@color/accent"
-            android:visibility="gone" />
-    </FrameLayout>
 
     <ImageView
         android:id="@+id/nowPlayingIcon"

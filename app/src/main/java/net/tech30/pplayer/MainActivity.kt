@@ -1,7 +1,7 @@
-// MainActivity.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T22:53:39+08:00
-// desc: 连接列表卡片直接续播并收起侧栏，在主播放键显示加载和取消状态。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 只展示本地列表和曲目，移除在线入口及授权回调。
 
 package net.tech30.pplayer
 
@@ -41,13 +41,11 @@ class MainActivity : Activity() {
     private lateinit var library: Library
     private lateinit var trackAdapter: TrackAdapter
     private lateinit var playlistAdapter: PlaylistAdapter
-    private lateinit var onlinePanel: OnlinePanel
 
     private var tablet: TabletLayout? = null
     private var sheetOpen = false
     /** 抽屉当前停在第二层（曲目页）还是第一层（列表清单）。 */
     private var onTrackPage = false
-    private var onOnlinePage = false
     private var seeking = false
     private var isVinylSpinning = false
     private var lastRenderedPositionMs = -1
@@ -80,7 +78,6 @@ class MainActivity : Activity() {
             service.onChanged = ::renderPlayback
             if (service.currentTrack == null) service.restore()
             else renderPlayback(null)
-            if (tablet != null && service.currentTrack?.online != null) showOnlinePage()
         }
 
         /** @param name 已断开的服务组件名 */
@@ -114,7 +111,6 @@ class MainActivity : Activity() {
                     binding.scrim.visibility = View.VISIBLE
                 }
             }
-            binding.localPlaylistTab.setOnClickListener { selectLocal(); showTrackPage() }
             sheetOpen = true
             binding.scrim.visibility = View.VISIBLE
             showTrackPage()
@@ -242,7 +238,7 @@ class MainActivity : Activity() {
     /**
      * 快退或快进到轨道范围内。
      * @param deltaMs 毫秒位移，负数表示回退
-     * @return Unit，支持待恢复章节，无异常
+     * @return Unit，支持待恢复曲目，无异常
      */
     private fun seekBy(deltaMs: Int) {
         val service = playback ?: return
@@ -263,25 +259,17 @@ class MainActivity : Activity() {
         else if (tablet != null) track.displayTitle(this)
         else getString(R.string.track_index_format, service.queue.index + 1, service.queue.size, track.displayTitle(this))
         if (service != null && track != null) {
-            tablet?.update(if (track.online != null) getString(R.string.online_stories) else library.current.displayName(this),
+            tablet?.update(library.current.displayName(this),
                 service.queue.index + 1, service.queue.size)
         }
         binding.seekBar.max = playback?.durationMs ?: 0
-        onlinePanel.updatePlaying(track?.online?.bookId, track?.takeIf { it.online != null }?.key)
         if (!seeking) binding.seekBar.progress = playback?.positionMs ?: 0
         renderState()
         if (resumed) syncVinylAnimation()
         if (error != null) {
             val name = track?.title ?: getString(R.string.unknown_track)
-            if (track?.online != null) {
-                val message = getString(R.string.error_format, error)
-                setStatus(message)
-                onlinePanel.playbackError(message)
-                if (resumed) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            } else {
-                DecoderProbe.markUnplayable(name, getString(R.string.err_undecodable))
-                setStatus(getString(R.string.play_failed_format, name))
-            }
+            DecoderProbe.markUnplayable(name, getString(R.string.err_undecodable))
+            setStatus(getString(R.string.play_failed_format, name))
         }
         trackAdapter.setItems(library.current.sortedTracks(), playingKey())
     }
@@ -437,52 +425,13 @@ class MainActivity : Activity() {
 
     // region 播放列表抽屉
 
-    /** 连接语言、在线许可和两种播放队列。返回 Unit，无额外异常。 */
+    /** 连接本地列表、编辑与语言操作。@return Unit，无异常。 */
     private fun wireSheet() {
         trackAdapter = TrackAdapter(this)
         binding.trackList.adapter = trackAdapter
         playlistAdapter = PlaylistAdapter(this)
         binding.playlistList.adapter = playlistAdapter
-        onlinePanel = OnlinePanel(this, play = { tracks, position ->
-            val service = playback
-            if (service != null && position in tracks.indices) {
-                if (tablet == null) closeSheet()
-                service.load(tracks, position, autoplay = true)
-                true
-            } else false
-        }, selectBook = { id, tracks, playNow ->
-            playback?.select("book:$id", tracks, playNow)
-            if (playNow) closeSheet()
-        }, queueChanged = { tracks, removed ->
-            val service = playback
-            val current = service?.currentTrack
-            if (service != null && current?.online != null) {
-                val bookTracks = tracks.filter { it.online?.bookId == current.online.bookId }
-                if (bookTracks.any { it.key == current.key }) service.updateQueue(bookTracks)
-                else if (bookTracks.isEmpty()) service.openStories(tracks)
-                else service.load(bookTracks, startAt = 0, autoplay = false)
-            } else if (service?.listId == "book:0") service.openStories(tracks)
-            removed.forEach { service?.forget("book:$it") }
-        })
-        binding.onlinePlaylistPage.addView(onlinePanel, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
-        ))
-        binding.localPlaylistTab.setOnClickListener { selectLocal(); showPickerPage() }
         binding.languageButton.setOnClickListener { AppLanguage.choose(this) }
-        binding.onlinePlaylistTab.setOnClickListener { showOnlinePage() }
-        binding.storySwitch.isChecked = StoryAccess.enabled(this)
-        binding.storySwitch.setOnClickListener {
-            val enabled = StoryAccess.enabled(this)
-            binding.storySwitch.isChecked = enabled
-            if (enabled) {
-                StoryAccess.setEnabled(this, false)
-                binding.storySwitch.isChecked = false
-                onlinePanel.disable()
-                selectLocal()
-                if (tablet == null) showPickerPage() else showTrackPage()
-            } else showOnlinePage()
-        }
-
         trackAdapter.onSelectionChanged = { count -> renderEditActions(count) }
         binding.trackList.setOnItemClickListener { parent, _, position, _ ->
             if (trackAdapter.isEditMode) {
@@ -534,13 +483,13 @@ class MainActivity : Activity() {
         binding.addFolderButton.setOnClickListener { launchPicker(PickKind.Folder) }
     }
 
-    /** 抽屉打开时先停在「选播放列表」页，避免一进来就面对一屏曲目。 */
+    /** 打开抽屉时展示本地列表。@return Unit，无异常。 */
     private fun openSheet() {
         sheetOpen = true
         sheetOpenedAtMs = SystemClock.uptimeMillis()
         binding.scrim.visibility = View.VISIBLE
         renderPlaylists()
-        if (playback?.currentTrack?.online != null || onOnlinePage) showOnlinePage() else showPickerPage()
+        showPickerPage()
     }
 
     /** 隐藏列表并退出编辑态。@return Unit，无异常。 */
@@ -557,10 +506,6 @@ class MainActivity : Activity() {
     /** 展示播放列表清单。@return Unit，无额外异常。 */
     private fun showPickerPage() {
         onTrackPage = false
-        onOnlinePage = false
-        binding.playlistTabs.visibility = View.VISIBLE
-        binding.onlinePlaylistPage.visibility = View.GONE
-        renderTabs()
         binding.pickerHeader.visibility = View.VISIBLE
         binding.trackHeader.visibility = View.GONE
         binding.playlistPickerPage.visibility = View.VISIBLE
@@ -568,55 +513,9 @@ class MainActivity : Activity() {
         renderPlaylists()
     }
 
-    /** 展示在线故事，未开启时先展示全部条款。返回 Unit，无额外异常。 */
-    private fun showOnlinePage() {
-        if (!StoryAccess.enabled(this)) {
-            StoryAccess.request(this) {
-                binding.storySwitch.isChecked = true
-                showOnlinePage()
-            }
-            return
-        }
-        playback?.openStories(readOnlineQueue(this))
-        onOnlinePage = true
-        onTrackPage = false
-        binding.pickerHeader.visibility = if (tablet == null) View.VISIBLE else View.GONE
-        binding.trackHeader.visibility = View.GONE
-        binding.playlistTabs.visibility = View.VISIBLE
-        binding.playlistPickerPage.visibility = View.GONE
-        binding.trackPage.visibility = View.GONE
-        binding.onlinePlaylistPage.visibility = View.VISIBLE
-        renderTabs()
-        onlinePanel.open()
-    }
-
-    /** 标记所选标签并同步平板授权开关。@return Unit，无异常。 */
-    private fun renderTabs() {
-        val selected = resources.getColor(R.color.accent, theme)
-        val unselected = resources.getColor(R.color.text_secondary, theme)
-        if (tablet != null) {
-            binding.storySwitch.visibility = if (onOnlinePage) View.VISIBLE else View.GONE
-            for (tab in listOf(binding.localPlaylistTab, binding.onlinePlaylistTab)) {
-                val active = (tab === binding.onlinePlaylistTab) == onOnlinePage
-                tab.background = if (active) android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(10).toFloat()
-                    setColor(0xff1d262c.toInt())
-                } else null
-            }
-        }
-        binding.localPlaylistTab.setTextColor(if (onOnlinePage) unselected else selected)
-        binding.onlinePlaylistTab.setTextColor(if (onOnlinePage) selected else unselected)
-        binding.localPlaylistTab.isSelected = !onOnlinePage
-        binding.onlinePlaylistTab.isSelected = onOnlinePage
-    }
-
     /** 显示当前语言的列表名及曲目，返回箭头回到第一层。返回 Unit，无额外异常。 */
     private fun showTrackPage() {
         onTrackPage = true
-        onOnlinePage = false
-        binding.playlistTabs.visibility = if (tablet == null) View.GONE else View.VISIBLE
-        renderTabs()
-        binding.onlinePlaylistPage.visibility = View.GONE
         binding.pickerHeader.visibility = View.GONE
         binding.trackHeader.visibility = View.VISIBLE
         binding.playlistPickerPage.visibility = View.GONE
@@ -982,10 +881,9 @@ class MainActivity : Activity() {
         isVinylSpinning = false
     }
 
-    /** 断开页面和服务的连接，播放资源由服务释放。 */
+    /** 断开页面和服务的连接，播放资源由服务释放。@return Unit，无异常。 */
     override fun onDestroy() {
         ticker.removeCallbacks(tickRunnable)
-        onlinePanel.dispose()
         playback?.onChanged = null
         if (serviceBound) unbindService(playbackConnection)
         super.onDestroy()
@@ -996,7 +894,6 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             !sheetOpen -> super.onBackPressed()
-            onOnlinePage -> if (!onlinePanel.back()) closeSheet()
             onTrackPage -> if (tablet == null) showPickerPage() else closeSheet()
             else -> closeSheet()
         }

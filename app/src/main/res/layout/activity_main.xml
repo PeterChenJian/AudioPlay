@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/activity_main.xml v1.8.0 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/activity_main.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T16:10:04+08:00
-     desc: 在 PPlayer 命名空间加载唱片及频谱切换视图。 -->
+     updated: 2026-12-16T08:31:54+08:00
+     desc: 列表面板直接进入本地库，移除在线标签和授权开关。 -->
 
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -347,49 +347,6 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
             </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/playlistTabs"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
-
-                <Button
-                    android:id="@+id/localPlaylistTab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="?android:attr/selectableItemBackground"
-                    android:text="@string/online_local_tab"
-                    android:textAllCaps="false"
-                    android:textColor="@color/accent" />
-
-                <Button
-                    android:id="@+id/onlinePlaylistTab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="?android:attr/selectableItemBackground"
-                    android:text="@string/online_stories"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_secondary" />
-
-                <android.widget.Switch
-                    android:id="@+id/storySwitch"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:saveEnabled="false"
-                    android:contentDescription="@string/online_stories" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:id="@+id/onlinePlaylistPage"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:visibility="gone" />
 
             <!-- 第一层：播放列表选择。列表再多也竖向滚动，不再横向溢出 -->
             <LinearLayout

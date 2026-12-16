@@ -1,7 +1,7 @@
-// TabletLayout.kt v1.9.3 | author: Peter | copyright (c) 2026 Peter
+// TabletLayout.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T20:59:58+08:00
-// updated: 2026-12-15T21:13:08+08:00
-// desc: 为平板提供桌面顶部栏、七键播控和右侧曲目区，留出切页指示器空间。
+// updated: 2026-12-16T08:31:54+08:00
+// desc: 平板侧栏直接展示本地列表，取消多余的来源切换行。
 package net.tech30.pplayer
 
 import android.content.res.ColorStateList
@@ -127,13 +127,6 @@ internal class TabletLayout(private val b: ActivityMainBinding) {
     /** 将切换、创建、编辑与导入、排序分两行放置。@return Unit，无异常。 */
     private fun installLibrary() {
         b.sheet.setBackgroundColor(panel)
-        b.sheet.removeView(b.playlistTabs)
-        b.sheet.addView(b.playlistTabs, 0)
-        b.localPlaylistTab.setText(R.string.playlist)
-        b.localPlaylistTab.setPadding(0,0,0,0)
-        b.onlinePlaylistTab.setPadding(0,0,0,0)
-        b.storySwitch.visibility = View.GONE
-        b.playlistTabs.setPadding(dp(8),0,dp(8),0)
         b.trackHeaderTitle.apply {
             background = tile(surface)
             setPadding(dp(10),0,dp(6),0)

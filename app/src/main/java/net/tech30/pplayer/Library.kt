@@ -1,7 +1,7 @@
-// Library.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// Library.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 持久化播放列表和本地或在线来源的稳定标识，迁入 PPlayer 包。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 恢复旧版内置曲目的实际资源并使用稳定标识，防止删除资源后编号变化。
 
 package net.tech30.pplayer
 
@@ -10,42 +10,39 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 播放队列中的本地文件、内置音轨或在线章节。 */
+/** 播放队列中的本地文件或内置音轨。 */
 data class Track(
     val title: String,
     val uri: Uri? = null,
     val resId: Int = 0,
     /** 入库时间（毫秒）。按日期排序用；内置曲目共享一个基准时刻。 */
     val addedAt: Long = System.currentTimeMillis(),
-    val online: OnlineEpisode? = null,
+    /** 旧版持久化的资源编号，仅用于迁移播放记录。 */
+    val originalResId: Int = resId,
 ) {
     /** 用于去重与移除比对的稳定来源标识。 */
     val key: String
-        get() = online?.let { "ting55:${it.bookId}-${it.number}" } ?: uri?.toString() ?: "res:$resId"
+        get() = uri?.toString() ?: "demo:$title"
 
     val isBuiltIn: Boolean
-        get() = uri == null && online == null
+        get() = uri == null
 
-    /** @return 含稳定来源标识的持久化对象 */
+    /** 保存本地来源。@return 持久化对象 @throws org.json.JSONException 无法编码时 */
     fun toJson(): JSONObject = JSONObject().apply {
         put("title", title)
         put("addedAt", addedAt)
         when {
-            online != null -> {
-                put("onlineBook", online.bookId)
-                put("onlineChapter", online.number)
-                online.bookTitle?.let { put("onlineBookTitle", it) }
-            }
             uri != null -> put("uri", uri.toString())
-            else -> put("resId", resId)
+            else -> put("resId", originalResId)
         }
     }
 
     companion object {
         /**
-         * 读取持久化的在线或本地曲目，兼容旧版数据。
+         * 读取本地曲目，跳过无效来源。
          * @param o 持久化对象
-         * @return 曲目或无效记录对应的 null
+         * @return 本地曲目或 null
+         * @throws org.json.JSONException 持久化数值格式不合法
          */
         fun fromJson(o: JSONObject): Track? {
             val title = o.optString("title")
@@ -53,22 +50,22 @@ data class Track(
             val raw = o.optString("uri")
             // 老数据没有 addedAt：回落到 0，排序时排在最前，不影响可播性
             val addedAt = if (o.has("addedAt")) o.getLong("addedAt") else 0L
-            if (o.has("onlineBook") || o.has("onlineChapter")) {
-                val book = o.optInt("onlineBook")
-                val chapter = o.optInt("onlineChapter")
-                val bookTitle = o.optString("onlineBookTitle").ifBlank { title.substringBeforeLast(" · ") }
-                return if (book > 0 && chapter > 0)
-                    Track(title, addedAt = addedAt, online = OnlineEpisode(book, chapter, bookTitle)) else null
-            }
             return if (raw.isNotEmpty()) {
                 val parsed = try {
                     Uri.parse(raw)
                 } catch (e: Exception) {
                     null
                 } ?: return null
+                if (parsed.scheme !in setOf("content", "file", "android.resource")) return null
                 Track(title, parsed, addedAt = addedAt)
             } else if (o.has("resId")) {
-                Track(title, null, o.getInt("resId"), addedAt)
+                val resource = when (title) {
+                    "C 大调上行琶音" -> R.raw.track_one
+                    "A 小调下行" -> R.raw.track_two
+                    "五声音阶" -> R.raw.track_three
+                    else -> return null
+                }
+                Track(title, null, resource, addedAt, o.getInt("resId"))
             } else {
                 null
             }

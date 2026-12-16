@@ -1,7 +1,7 @@
-// PlaybackWidget.kt v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// PlaybackWidget.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T15:03:55+08:00
-// updated: 2026-12-15T22:50:35+08:00
-// desc: 同步服务加载状态，显示旋转进度条的同时保留中央按钮的取消操作。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 组件只恢复本地队列，同时兼容旧版演示曲目数字标识。
 
 package net.tech30.pplayer
 
@@ -33,7 +33,7 @@ internal data class PlaybackResume(
 ) {
     companion object {
         /**
-         * 将旧全局记录归入最后的本地列表或书籍，按曲目标识重新匹配排序后的队列。
+         * 将旧全局记录归入最后的本地列表，按曲目标识重新匹配排序后的队列。
          * @param context 应用上下文
          * @param requested 指定列表，默认读取当前列表
          * @param source 已有队列，组件冷启动时从库中重建
@@ -42,19 +42,15 @@ internal data class PlaybackResume(
         fun read(context: Context, requested: String? = null, source: List<Track>? = null): PlaybackResume {
             val prefs = context.getSharedPreferences("playback_resume", Context.MODE_PRIVATE)
             val local = Library.get(context).current
-            val oldBook = prefs.getInt("book", 0)
-            val legacy = if (oldBook > 0) "book:$oldBook" else local.id
-            var id = requested ?: prefs.getString("active", legacy) ?: legacy
-            val book = id.takeIf { it.startsWith("book:") }?.substringAfter(':')?.toIntOrNull()
-            val online = if (book != null && StoryAccess.enabled(context))
-                source ?: readOnlineQueue(context).filter { it.online?.bookId == book } else null
-            if (requested == null && online.isNullOrEmpty()) id = local.id
-            val tracks = if (id.startsWith("book:")) online.orEmpty() else source ?: local.sortedTracks()
+            val id = requested ?: local.id
+            val tracks = source ?: local.sortedTracks()
             val record = runCatching { org.json.JSONObject(prefs.getString("record:$id", "{}") ?: "{}") }
                 .getOrElse { org.json.JSONObject() }
-            val migrate = !prefs.contains("active") && id == legacy
+            val migrate = !prefs.contains("active") && prefs.getInt("book", 0) == 0 && id == local.id
             val key = if (migrate) prefs.getString("key", null) else record.optString("key")
-            val index = tracks.indexOfFirst { it.key == key }
+            val index = tracks.indexOfFirst {
+                it.key == key || (it.isBuiltIn && key == "res:${it.originalResId}")
+            }
             val mode = RepeatMode.values().firstOrNull { it.name == record.optString("mode") } ?: RepeatMode.OFF
             val speed = record.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
             if (index < 0) return PlaybackResume(tracks, 0, 0, 0, id, mode = mode, speed = speed)

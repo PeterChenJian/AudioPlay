@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/verify-apk.sh v1.8.0 | author: Peter | copyright (c) 2026 Peter
+# scripts/verify-apk.sh v1.9.8 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-15T16:12:21+08:00
-# desc: 按版本源核验新包名、PPlayer 内核与桌面播放组件。
+# updated: 2026-12-16T08:33:00+08:00
+# desc: 验证正式包缺少联网权限与在线模块，同时保留播放组件校验。
 # 产物验收：签名 / 清单 / dex 完整性 / 资源引用闭合。全部只读，不改动任何文件。
 set -uo pipefail
 
@@ -62,10 +62,16 @@ if grep -qE "Landroidx/|Lcom/google/android/material" "$DEXDUMP_OUT"; then
 else
   ok "零 AndroidX 引用"
 fi
-for c in MainActivity VinylView PPlayer RepeatMode Library Queue AudioIndex TrackAdapter PlaybackService PlaybackWidget OnlinePanel Ting55 databinding/ActivityMainBinding; do
+for c in MainActivity VinylView PPlayer RepeatMode Library Queue AudioIndex TrackAdapter PlaybackService PlaybackWidget databinding/ActivityMainBinding; do
   grep -Fq "L${APP_ID//./\/}/$c;" "$DEXDUMP_OUT" && ok "含 $c" || bad "缺 $c"
 done
 
+if [[ "$BADGING" == *android.permission.INTERNET* ]]; then bad "包含联网权限"; else ok "无联网权限"; fi
+if grep -E 'Class descriptor.*(OnlinePanel|StoryAccess|ChapterCache|ListeningCache|Ting55);' "$DEXDUMP_OUT" >/dev/null; then
+  bad "仍包含在线模块"
+else
+  ok "不含在线模块"
+fi
 echo "== 资源引用闭合"
 python3 - "$APK" <<'PY'
 import glob, re, subprocess, sys

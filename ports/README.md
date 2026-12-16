@@ -1,7 +1,7 @@
-<!-- ports/README.md v1.9.3 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/README.md v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-15T21:13:08+08:00
-     desc: 记录两类设备的布局规则与窄窗口行为。 -->
+     updated: 2026-12-16T08:37:03+08:00
+     desc: 说明本地媒体与组件的验证范围，删除网络功能测试说明。 -->
 # PPlayer 桌面及 Apple 客户端
 
 桌面版通过 Electron 提供本地窗口与系统选取器。iPhone 和 iPad 使用 UIKit、WKWebView、AVPlayer 及 WidgetKit。构建脚本从项目根目录的 `version.properties` 读取版本和作者，并从 Android 资源生成七种语言、使用条款、封面及示例音频。程序启动无需连接开发服务器。
@@ -28,8 +28,6 @@ Android 手机与 iPhone 使用米色唱片纸标、红色播放键和两排控�
 
 桌面右上角的小窗口按钮打开置顶五键播放器，可拖动背景，点击标题回到主窗口。主窗口最小化后仍可使用迷你播放器。桌面版保存所选文件的路径，移动源文件后需要重新导入。iOS 会把经用户选择的音频复制到应用私有目录。移除列表项只修改播放列表。音频格式支持范围取决于系统和解码器。
 
-在线故事默认关闭。每次打开必须先阅读并勾选完整条款。章节目录可单独、选中多章或整书加入队列，只有手动点击单章缓存按钮才会下载。缓存页可暂停、继续、取消及按书清理。暂停会取消本次传输，继续时重新请求该章。每次只处理一个手动下载。关闭在线开关停止在线请求和未完成的任务，已缓存章节仍保留。使用前请阅读[版权和法律说明](../README.md#版权法律责任与争议处理)。
-
 ## Ubuntu 应用菜单
 
 旧包安装后如果搜不到 PPlayer，请覆盖安装带修订号的新 DEB。旧包的 /opt/PPlayer 目录只允许 root 访问，GNOME 因此会忽略应用入口。新包将该目录设为 0755。升级后在应用列表搜索 PPlayer，简体中文环境也可搜索“纯听”。可用 gtk-launch pplayer 验证菜单启动。
@@ -49,7 +47,7 @@ mise run ports-verify
 
 ### 自动化测试
 
-在允许 Chromium 沙箱运行的图形桌面环境中执行以下命令。测试使用独立临时配置和模拟的音频目录响应，测试数据不会访问真实的故事网站。
+在允许 Chromium 沙箱运行的图形桌面环境中执行以下命令。测试使用独立临时配置和本地音频。
 
 ```bash
 mise exec -- node ports/tools/prepare.mjs --test
@@ -57,7 +55,7 @@ mise exec -- node ports/node_modules/electron/install.js
 PPLAYER_TEST_DIR="$(mktemp -d)" mise exec -- ports/node_modules/.bin/electron build/ports-work/desktop
 ```
 
-测试覆盖内置与导入音频、重复导入、频谱、暂停回落、迷你窗口、跳转、断点、七种语言、同意门槛、受限章节、单章缓存及关闭在线功能。测试后打包请重新运行 `mise run ports-build`，打包器会拒绝携带测试入口的目录。
+测试覆盖内置与导入音频、重复导入、频谱、暂停回落、迷你窗口、跳转、断点、七种语言、旧版状态恢复及拒绝网络地址。测试后打包请重新运行 `mise run ports-build`，打包器会拒绝携带测试入口的目录。
 
 ### iPhone 和 iPad
 
@@ -67,4 +65,4 @@ PPLAYER_TEST_DIR="$(mktemp -d)" mise exec -- ports/node_modules/.bin/electron bu
 
 ### 验证边界
 
-`ports-verify` 检查 Windows 可执行文件和 macOS 二进制架构、包内版本、资源一致性、Debian 包字段、Xcode 工程结构及校验值。跨平台静态检查不能证明程序在目标系统上运行成功。Windows、macOS、iPhone 和 iPad 仍需分别验证安装、导入、后台续播、媒体按钮与组件。真实在线来源还需在获得许可的使用环境中验证。
+`ports-verify` 检查 Windows 可执行文件和 macOS 二进制架构、包内版本、资源一致性、Debian 包字段、Xcode 工程结构及校验值。跨平台静态检查不能证明程序在目标系统上运行成功。Windows、macOS、iPhone 和 iPad 仍需分别验证安装、导入、后台续播、媒体按钮与组件。

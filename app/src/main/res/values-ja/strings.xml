@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ja/strings.xml v1.9.6 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ja/strings.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-15T23:12:08+08:00
-     desc: 在在线故事说明中区分临时播放副本与手动缓存的保留条件。 -->
+     updated: 2026-12-16T08:31:54+08:00
+     desc: 提供本地播放器文案，删除在线书目、缓存和授权条款。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">再生</string>
@@ -19,74 +19,6 @@
     <string name="err_undecodable">非対応の形式または破損したファイルです</string>
     <string name="import_summary">追加 %1$d、暗号化 %2$d、読込不可 %3$d</string>
     <string name="playback_channel">音声再生</string>
-    <string name="online_local_tab">ローカル</string>
-    <string name="online_queue">オンラインリスト</string>
-    <string name="online_queue_short">キュー</string>
-    <string name="online_recommended">おすすめ</string>
-    <string name="online_categories">ジャンル</string>
-    <string name="online_top">Top</string>
-    <string name="online_search">検索</string>
-    <string name="online_search_hint">作品名・作者・朗読者</string>
-    <string name="online_results">「%1$s」の検索結果</string>
-    <string name="online_rank_title">%1$sの再生ランキング</string>
-    <string name="online_previous_page">前へ</string>
-    <string name="online_next_page">次へ</string>
-    <string name="online_page">%1$d ページ</string>
-    <string name="online_empty_results">該当する作品はありません</string>
-    <string name="online_loading">恋聴網に接続中…</string>
-    <string name="online_retry">再試行</string>
-    <string name="online_forbidden">接続が拒否されました。後でお試しください</string>
-    <string name="online_changed">ページを読み取れません</string>
-    <string name="online_unavailable">オンライン作品を取得できません。接続を確認してください</string>
-    <string name="online_restricted">この章は恋聴網での認証が必要です</string>
-    <string name="online_chapter">第%1$d章</string>
-    <string name="online_track_title">%1$s · 第%2$d章</string>
-    <plurals name="online_chapters">
-        <item quantity="other">全%d章から選択</item>
-    </plurals>
-    <string name="online_add_selected">選択を追加</string>
-    <string name="online_add_book">全章を追加</string>
-    <string name="online_add_chapters">章を追加</string>
-    <string name="online_chapter_joined">第%1$d章 · 追加済み</string>
-    <string name="online_cache_one">保存</string>
-    <string name="online_cache_cancel">保存を中止</string>
-    <string name="online_cache_list">保存リスト</string>
-    <string name="online_cache_list_empty">保存リストは空です</string>
-    <string name="online_cache_close">閉じる</string>
-    <string name="online_cache_pause">保存を一時停止</string>
-    <string name="online_cache_resume">保存を再開</string>
-    <string name="online_cache_paused">一時停止中</string>
-    <string name="online_cache_paused_summary">停止中 · %1$d/%2$d章保存済み</string>
-    <string name="online_cache_task_cancelled">キャンセル済み</string>
-    <string name="online_cache_already_queued">保存済みまたは待機中です</string>
-    <string name="online_cache_clear">この本のキャッシュを削除</string>
-    <string name="online_cache_clear_confirm">「%1$s」の音声を削除しますか？章の一覧は残ります。</string>
-    <string name="online_cache_progress">保存中 %1$d/%2$d · 失敗 %3$d</string>
-    <string name="online_cache_summary">保存済み %1$d/%2$d · 失敗 %3$d</string>
-    <string name="online_cache_cancelled">中止 · %1$d章を保持</string>
-    <string name="online_cache_space">空き容量が不足しています</string>
-    <string name="online_cache_too_large">章のサイズが上限を超えています</string>
-    <string name="online_played">再生済み</string>
-    <string name="online_unplayed">未再生</string>
-    <string name="online_cached">保存済み</string>
-    <string name="online_not_cached">未保存</string>
-    <string name="online_cache_pending">待機中</string>
-    <string name="online_cache_downloading">保存中</string>
-    <string name="online_cache_retrying">再試行待ち</string>
-    <string name="online_cache_failed">失敗</string>
-    <string name="online_cache_retry">再試行</string>
-    <string name="online_cache_percent">%1$d%%</string>
-    <string name="online_cache_accessibility">保存進捗 %1$s</string>
-    <string name="online_rate_limited">リクエストが多すぎます。後でお試しください</string>
-    <string name="online_cache_cooldown">しばらく待ってから再試行してください</string>
-    <string name="online_chapter_state">%1$s · %2$s</string>
-    <string name="online_added">%1$d章を追加しました</string>
-    <string name="online_empty_queue">キューは空です</string>
-    <string name="online_choose_book">本を選択して章を表示</string>
-    <string name="online_remove_book">「%1$s」と全章をキューから削除しますか？</string>
-    <plurals name="online_saved_chapters">
-        <item quantity="other">追加済み %d章</item>
-    </plurals>
     <string name="unknown_track">不明な曲</string>
     <string name="play_failed_format">再生できません：%1$s</string>
     <string name="version_footer">バージョン %1$s</string>
@@ -145,18 +77,12 @@
     <string name="sort_changed_format">並び順：%1$s</string>
     <string name="vinyl_page">レコード。左にスワイプしてスペクトルを表示</string>
     <string name="eq_page">スペクトル。右にスワイプしてレコードを表示</string>
-    <string name="online_stories">オンライン朗読</string>
     <string name="language">言語</string>
     <string name="follow_system">システム設定</string>
-    <string name="terms_title">オンライン朗読の利用規約</string>
-    <string name="terms_body">1. 提供元とプライバシー\n有効にすると第三者の恋聴網（Ting55）へ接続します。同サイトは作品とサービスを提供し、IPアドレス、検索語、再生リクエストを受け取る場合があります。\n\n2. 著作権と許諾\n作品や録音の権利は作者、朗読者などに帰属します。法令、サイトと各権利者の利用条件・免責事項を守ってください。許可された場合のみ再生や手動での1章ずつの保存が可能です。課金やアクセス制限の回避、無許可の複製・配布・商用利用は禁止です。\n\n3. 責任と紛争\n第三者の内容の適法性、正確性、可用性は保証できません。各当事者は法令上の責任を負います。権利に関する問題は利用を中止し、キャッシュを削除して提供元または peter.chen@30tech.net にご連絡ください。\n\n無効にするとオンライン再生と保存が停止します。保存済みのファイルは残ります。\n\n各作品で最後に再生した章を一時保存する場合があります。一時停止や作品の切り替えでは保持し、再生終了、同じ作品での章の変更、オンライン機能の無効化で削除します。手動で保存した章には影響しません。</string>
-    <string name="terms_accept">上記の全条項を読み、同意します</string>
-    <string name="terms_enable">同意して有効化</string>
     <string name="demo_name">デモ曲</string>
     <string name="demo_one">ハ長調の上行アルペジオ</string>
     <string name="demo_two">イ短調の下降音階</string>
     <string name="demo_three">五音音階</string>
-    <string name="online_cache_busy">保存完了を待つか、先に中止してください。</string>
     <string name="widget_add">ウィジェットを追加</string>
     <string name="widget_description">ホーム画面から再生、一時停止、曲の切り替えができます。</string>
     <string name="slogan">ただ、聴くことに集中。</string>

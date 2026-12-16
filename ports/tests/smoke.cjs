@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.7 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T00:08:10+08:00
-// desc: 验证推荐补充书目同样需要免费标记，分类、排行及搜索不混入侧栏。
+// updated: 2026-12-16T08:33:00+08:00
+// desc: 验证旧版在线状态回退本地进度，拒绝网络地址并测试本地播放与组件。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -101,22 +101,7 @@ module.exports = async function smoke(win, mini, app, native) {
     win.reload()
     await playingReload
     await wait("ready && playing && db.list==='demo' && db.id==='demo_two' && position>=1 && db.speed===1.25")
-    await run("command('toggle');seek(2);progress(true);panel('stories')")
-    const access = "document.querySelector('.access-switch')"
-    await snap('access-off')
-    assert.equal(await run(access + ".getAttribute('aria-checked')"), 'false')
-    await run("document.querySelector('.access-details button').click()")
-    await wait("$('modal').open && !document.querySelector('#content input')")
-    await snap('terms-preview')
-    assert.equal(await run("document.querySelector('footer button').offsetWidth>=132 && document.querySelector('footer button').offsetHeight>=44"), true)
-    await run("document.querySelector('footer button').click()")
-    await wait("!$('modal').open && !db.consent")
-    await run(access + '.click()')
-    await wait("$('modal').open")
-    await delay(150)
-    await snap('terms')
-    assert.equal(await run("!db.consent && document.querySelector('footer .accent').disabled"), true)
-    await run("$('modal').close();void 0")
+    await run("command('toggle');seek(2);progress(true);save=()=>localStorage.setItem('player', JSON.stringify({...db,list:'book:42',id:'story:42-1',consent:true,queue:[{chapter:'42-1'}]}));save()")
     const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve))
     win.reload()
     await loaded
@@ -130,8 +115,9 @@ module.exports = async function smoke(win, mini, app, native) {
     await wait("ready && db.list==='copy' && !playing && Math.abs(position-3)<.2")
     await run("db.lists.pop();db.view='demo';reconcile()")
     await wait("ready && db.list==='demo' && !db.records.copy && Math.abs(position-2)<.3")
-    await assert.rejects(native.page({ path: '/' }))
-    assert.throws(() => native.source('https://example.org/sample.mp3'))
+    assert.equal(await run("!$('stories') && !('consent' in db) && !('queue' in db)"), true)
+    await assert.rejects(native.playable({url:'https://example.org/sample.mp3'}), /not imported/)
+    await assert.rejects(native.invoke({sender:win.webContents}, 'page', {}), /unsupported/)
     await run("panel('local')")
     await snap('library')
     await run("document.querySelector('.library-menu .list-play').click()")
@@ -159,9 +145,7 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("load('demo',db.lists[0].tracks[3].id,true)")
     await wait('ready && playing && duration>0')
     await run("command('toggle')")
-    await run('db.consent=true;void 0')
-    assert.equal(await run('links(\'<a href="/book/2">Book &amp; test</a>\')[0].title'), 'Book & test')
-    await run("db.consent=false;panel('local');$('disc').click()")
+    await run("panel('local');$('disc').click()")
     await run('window.toast.hidden=true')
     win.setSize(400, 820)
     await delay(400)
@@ -177,126 +161,6 @@ module.exports = async function smoke(win, mini, app, native) {
       "for(const lang of Object.keys(CONFIG.strings)){db.lang=lang;translate();if($('toggle').title!==t('play'))throw Error(lang)};db.lang='zh';translate();panel('local');editing=true;renderList()",
     )
     await run('editing=false;renderList()')
-    const oldFetch = global.fetch
-    let holdChapter = false, releaseChapter, resolutions = 0
-    global.fetch = async (url, options) => {
-      if (url.includes('xmcdn.com'))
-        return new Response(await fs.readFile(path.join(__dirname, 'track_three.wav')), {
-          headers: { 'content-type': 'audio/wav', 'content-length': String((await fs.stat(path.join(__dirname, 'track_three.wav'))).size) },
-        })
-      if (/\/(?:tuijian|category\/1|paihang\/1|search\/test)$/.test(url))
-        return new Response('<a href="/book/99">Trial</a><a href="/book/42">Fixture</a><a href="/book/42">Duplicate</a><a href="/book/98">Unknown</a><a href="/book/97">Mismatch</a><aside class="right clear"><a href="/book/96">Sidebar</a><h3>最新有声小说</h3><ol><li><a href="/book/44">Latest</a></li><li><a href="/book/99">Paid</a></li></ol></aside>')
-      if (url.endsWith('/category/3')) return new Response('<a href="/book/42">Fixture</a><a href="/book/95">Denied</a><a href="/book/94">Skipped</a>')
-      if (url.endsWith('/book/95-1')) return new Response('', {status:403})
-      if (url.endsWith('/book/94-1')) throw Error('unexpected request after denial')
-      if (url.endsWith('/category/2')) return new Response('<a href="/book/99">Trial</a><a href="/category/2/page/2">Next</a>')
-      if (url.endsWith('/book/44-1')) return new Response('<meta name="_b" content="44"><meta name="_cp" content="1"><meta name="_p" content="0">')
-      if (url.endsWith('/book/99-1')) return new Response('<meta name="_b" content="99"><meta name="_cp" content="1"><meta name="_p" content="11">')
-      if (url.endsWith('/book/98-1')) return new Response('<meta name="_b" content="98"><meta name="_cp" content="1">')
-      if (url.endsWith('/book/99')) return new Response('<div class="plist"><a class="f" href="/book/99-1">One</a><a href="/book/99-2">Two</a></div>')
-      if (url.endsWith('/book/42'))
-        return new Response('<div class="plist"><a class="f" href="/book/42-1">One</a><a class="f" href="/book/42-2">Two</a></div>')
-      if (url.endsWith('/nlinka')) {
-        resolutions++
-        return new Response(JSON.stringify({ url: 'https://audio.xmcdn.com/chapter.wav' }))
-      }
-      if (url.endsWith('/book/42-1') && holdChapter)
-        await new Promise((resolve) => { releaseChapter = resolve })
-      const n = url.endsWith('-1') ? '1' : '2'
-      return new Response(
-        Object.entries({ _b: '42', _cp: n, _p: n === '1' ? '0' : '1', _l: 'test', _c: 'fixture' })
-          .map(([k, v]) => '<meta name="' + k + '" content="' + v + '">')
-          .join(''),
-      )
-    }
-    await run("panel('stories')")
-    await run(access + '.click()')
-    await wait("$('modal').open")
-    await run("document.querySelector('#content input').click();document.querySelector('footer .accent').click()")
-    await wait(access + ".getAttribute('aria-checked')==='true'")
-    await snap('access-on')
-    await run("visit({kind:'catalog',path:'/category/2',num:1})")
-    assert.equal(await run('browse.items.length===0 && browse.more && !browse.error'), true)
-    await run("visit({kind:'book',path:'/book/99',book:'99'})")
-    assert.equal(await run("browse.error===t('online_restricted')"), true)
-    for (const path of ['/category/1', '/paihang/1', '/search/test', '/tuijian']) {
-      await run("visit({kind:'catalog',path:'" + path + "',num:1})")
-      assert.deepEqual(await run('browse.items.map(x=>x.book)'), path === '/tuijian' ? ['44', '42'] : ['42'])
-    }
-    assert.equal(resolutions, 0)
-    await snap('free-catalog')
-    await run("visit({kind:'catalog',path:'/category/3',num:1})")
-    assert.equal(await run("browse.error===t('online_forbidden') && browse.items.length===1 && browse.items[0].book==='42'"), true)
-    console.log('PASS free-only recommendation, category, TOP, search, partial paywall and pagination')
-    holdChapter = true
-    assert.equal(await run('browse.items[0].title'), 'Fixture')
-    await run("visit({...browse.items[0],kind:'book'})")
-    assert.equal(await run('join(browse.items)'), 2)
-    assert.deepEqual(await run("host.call('cached')"), [])
-    assert.equal(
-      await run('resolveStory(db.queue[1]).then(()=>false,e=>e.message)'),
-      'online_restricted',
-    )
-    await run("window.delayedChapter = load('book:42',db.queue[0].id,true);void 0")
-    await wait("wanted && !playing && $('toggle').dataset.state==='play_loading'")
-    for (let n = 0; !releaseChapter && n < 50; n++) await delay(20)
-    assert.equal(typeof releaseChapter, 'function')
-    await run("command('toggle')")
-    holdChapter = false
-    releaseChapter()
-    await run('window.delayedChapter')
-    assert.equal(resolutions, 0)
-    assert.equal(await run("!playing && !wanted && $('toggle').dataset.state==='play'"), true)
-    await run("load('book:42',db.queue[0].id,true)")
-    await wait("ready && playing && duration>0")
-    await run("seek(1);command('toggle')")
-    await wait("host.call('listening',{chapter:'42-1'})")
-    assert.deepEqual(await run("host.call('cached')"), [])
-    const previousResolutions = resolutions
-    await run("panel('local')")
-    await wait("db.list==='demo' && ready")
-    await run("panel('stories');command('toggle')")
-    await wait("ready && playing && db.list==='book:42' && position>=1")
-    assert.equal(resolutions, previousResolutions)
-    await run("command('toggle')")
-    assert.equal(await run("host.call('listening',{chapter:'43-1'})"), false)
-    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), true)
-    assert.equal(await run("host.call('listening',{chapter:'42-2'})"), false)
-    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), false)
-    await run("load('book:42',db.queue[0].id,true)")
-    await wait("ready && playing && duration>0")
-    await wait("host.call('listening',{chapter:'42-1'})")
-    await run("seek(duration-0.25)")
-    await wait("db.id==='story:42-2' && !wanted")
-    assert.equal(await run("host.call('listening',{chapter:'42-1'})"), false)
-    await run('cacheOne(db.queue[0])')
-    assert.deepEqual(await run("host.call('cached')"), ['42-1'])
-    await run("void load('book:42',db.queue[1].id,true)")
-    await wait("!wanted && !playing && $('toggle').dataset.state==='play' && !$('toast').hidden")
-    await run("$('toast').hidden=true;load('book:42',db.queue[0].id,true)")
-    await run("host.call('forgetListening',{book:'42'})")
-    assert.deepEqual(await run("host.call('cached')"), ['42-1'])
-    await wait('ready && playing && duration>0')
-    await run("seek(1);join([{book:'43',chapter:'43-1',title:'Second',number:1,id:'story:43-1'}]);visit({kind:'queue'})")
-    /** Select the book using the queue menu. @param {string} id Book key. @returns {Promise<boolean>} Dispatch result. @throws Error on missing control. */
-    const pickBook = (id) => run(`document.querySelector('#tools select').value='${id}';document.querySelector('#tools select').dispatchEvent(new Event('change'))`)
-    await pickBook('book:43')
-    await wait("!playing && db.id==='story:43-1' && position===0 && queueOf(db.list).length===1")
-    assert.equal(await run("document.querySelectorAll('#rows .row').length"), 1)
-    await pickBook('book:42')
-    await wait("ready && playing && position>=1 && queueOf(db.list).length===2")
-    await run("panel('local')")
-    await wait("ready && !playing && db.list==='demo'")
-    await run("panel('stories')")
-    await wait("ready && playing && db.list==='book:42' && position>=1")
-    await snap('book-resume')
-    await run("command('toggle');document.querySelector('.book-menu .list-play').click()")
-    await wait("playing && position>=1 && db.list==='book:42' && !document.body.classList.contains('panel')")
-    await run("panel('stories')")
-    await run(access + '.click()')
-    await wait("!playing && !db.consent && db.list==='demo'")
-    await assert.rejects(native.page({ path: '/' }))
-    global.fetch = oldFetch
     win.setSize(768, 1024)
     await delay(350)
     await run("panel('local');db.eq=false;refresh()")
@@ -333,12 +197,7 @@ module.exports = async function smoke(win, mini, app, native) {
     win.reload()
     await legacyReload
     await wait("ready && !playing && db.records.demo.id==='demo_two' && Math.abs(position-2)<.3")
-    console.log(
-      'PASS local import, deduplication, offline catalogue fixtures, restricted chapter, manual cache, opt-out',
-    )
-    console.log('PASS temporary playback cache, no repeat resolution, per-book replacement, completion and manual cache isolation')
-    console.log('PASS loading, mini cancellation, buffering, failed source, direct local and book play')
-    console.log('PASS audio, EQ, widget, seeking, consent, per-list and per-book resume, speed, deletion, reload, mobile layout')
+    console.log('PASS local-only upgrade, import, EQ, widget, seeking, per-list resume, speed, deletion, reload, mobile layout')
     app.exit(0)
   } catch (error) {
     console.error(error)

@@ -1,14 +1,13 @@
-// ports/app/player.js v1.9.6 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T23:03:55+08:00
-// desc: 先检查手动文件与临时文件，命中时跳过章节解析，播放结束或临时文件损坏时清理。
+// updated: 2026-12-16T08:35:46+08:00
+// desc: 按本地记录恢复播放并移除旧来源标签的点击事件。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
 let generation = 0,
   playing = false,
   ready = false,
-  temporaryRead = false,
   wanted = false,
   duration = 0,
   position = db.pos,
@@ -50,7 +49,6 @@ function translate() {
   $('about').textContent = phone ? t('version_footer', info.version) : 'v' + info.version
   if (phone) {
     $('close').textContent = t('back')
-    $('local').textContent = t('online_local_tab')
     $('phone-heading').textContent = t('playlist')
   }
   refresh()
@@ -77,7 +75,7 @@ function refresh() {
     name = track ? titleOf(track) : t('empty_list_cannot_play'),
     list = queueOf(db.list)
   const album =
-    db.list.startsWith('book:') ? t('online_stories') : listName(db.lists.find((l) => l.id === db.list))
+    listName(db.lists.find((l) => l.id === db.list))
   $('album').textContent = album + '   ·   ' + Math.max(0, list.indexOf(track) + 1) + ' / ' + list.length
   $('current').textContent = phone && track ? t('track_index_format', list.indexOf(track) + 1, list.length, name) : name
   $('current').title = name
@@ -150,14 +148,6 @@ function cancelLoading() {
  */
 function playbackFailed(message) {
   ready = false
-  if (temporaryRead && wanted && current()?.chapter && db.consent) {
-    temporaryRead = false
-    const gen = ++generation
-    host.call('forgetListening', { book: current().book }).then(() => {
-      if (gen === generation && wanted) load(db.list, db.id, true, position)
-    }).catch(() => { if (gen === generation) playbackFailed(message) })
-    return
-  }
   stateChanged(false)
   notice(message)
 }
@@ -204,21 +194,15 @@ let nativeLevels = null
 function checkpoint() {
   if (!current()) return
   db.records[db.list] = { id: db.id, pos: position, duration, playing: wanted, repeat: db.repeat, speed: db.speed }
-  if (db.list.startsWith('book:')) db.lastBook = db.list
-}
-/** Pick the last available book or a silent empty queue. @returns {string} Stable list key. @throws None. */
-function storyList() {
-  return db.lastBook && queueOf(db.lastBook).length ? db.lastBook : 'book:' + (db.queue[0]?.book || 0)
 }
 /**
  * Switch by list identity and validate the saved track against the current order.
- * @param {string} id Playlist or book key.
+ * @param {string} id Local playlist key.
  * @param {boolean} force Rebuild even the current queue.
  * @param {boolean} playNow Explicitly resume even if the playlist was paused.
  * @returns {Promise<void>} Source selection completed. @throws DOMException if local storage is full.
  */
 async function switchList(id, force = false, playNow = false) {
-  if (id.startsWith('book:') && !db.consent) return
   if (id === db.list && !force) {
     if (playNow && !wanted && current()) command('toggle')
     return
@@ -233,7 +217,6 @@ async function switchList(id, force = false, playNow = false) {
  * @param {number} at Saved seconds. @returns {Promise<void>} Source attached. @throws DOMException if storage is full.
  */
 async function load(list, id, autoplay, at) {
-  if (list.startsWith('book:') && !db.consent) return
   const gen = ++generation
   if (list !== db.list) {
     if (!apple && ready) position = audio.currentTime
@@ -242,7 +225,6 @@ async function load(list, id, autoplay, at) {
   const saved = db.records[list]
   at ??= list !== db.list && saved?.id === id ? saved.pos : 0
   ready = false
-  temporaryRead = false
   const stopped = apple ? host.call('stop').catch(() => {}) : null
   if (!apple) {
     audio.pause()
@@ -270,23 +252,16 @@ async function load(list, id, autoplay, at) {
   if (apple) await stopped
   if (gen !== generation) return
   const track = current()
-  if (!track || (track.chapter && (!db.consent || (!autoplay && !cached.has(track.chapter))))) return
+  if (!track) return
   try {
     const args = {
       id: track.id,
       demo: track.demo,
-      chapter: track.chapter,
       title: titleOf(track),
       gen,
       at,
       speed: db.speed,
       autoplay,
-    }
-    if (track.chapter && autoplay) {
-      const hit = await host.call('listening', { chapter: track.chapter }).catch(() => false)
-      if (gen !== generation) return
-      temporaryRead = hit && !cached.has(track.chapter)
-      if (!temporaryRead && !cached.has(track.chapter)) args.url = await resolveStory(track, gen)
     }
     if (gen !== generation) return
     if (apple) {
@@ -310,7 +285,7 @@ async function load(list, id, autoplay, at) {
       audio.load()
     }
   } catch (e) {
-    if (gen === generation) playbackFailed(track.chapter ? storyError(e) : t('err_undecodable'))
+    if (gen === generation) playbackFailed(t('err_undecodable'))
   }
 }
 /** Start the current audio engine. @returns {Promise<void>} Playback attempted. @throws None, player errors are displayed. */
@@ -346,10 +321,6 @@ function step(delta, auto = false) {
   const tracks = queueOf(db.list),
     i = tracks.findIndex((x) => x.id === db.id)
   if (!tracks.length) return
-  if (auto && tracks[i]?.chapter) {
-    host.call('forgetListening', { book: tracks[i].book }).catch(() => {})
-    if (!db.played.includes(db.id)) db.played.push(db.id)
-  }
   let n = auto && db.repeat === 2 ? i : i + delta
   if (db.repeat === 3 && delta > 0 && tracks.length > 1) n = i + 1 + Math.floor(Math.random() * (tracks.length - 1))
   if (n >= tracks.length && auto && !db.repeat) {
@@ -378,7 +349,7 @@ function command(key) {
     progress(true)
     refresh()
   } else if (key === 'queue') {
-    if (overlay()) return panel(db.list.startsWith('book:') ? 'stories' : 'local')
+    if (overlay()) return panel('local')
     document.body.classList.toggle('collapsed')
   }
 }
@@ -389,11 +360,6 @@ function nativeEvent(e) {
     return
   }
   if (e.command) return command(e.command)
-  if (e.chapter && job?.item.chapter === e.chapter) {
-    job.percent = e.total ? ' ' + Math.floor((e.progress * 100) / e.total) + '%' : ''
-    if (tab === 'stories' && browse.kind === 'cache') renderList()
-    return
-  }
   if (e.gen !== generation) return
   if (e.ended) return step(1, true)
   if (e.error) return playbackFailed(t('err_undecodable'))
@@ -432,22 +398,15 @@ function usePhoneLayout() {
 async function boot() {
   if (window.pplayerDevice === 'phone') usePhoneLayout()
   host.listen(nativeEvent)
-  await host.call('online', { enabled: db.consent })
-  cached = new Set(await host.call('cached'))
-  if (db.list === 'online') {
-    const track = db.queue.find((x) => x.id === db.id)
-    db.list = 'book:' + (track?.book || 0)
-  }
   if (current() && !db.records[db.list]) checkpoint()
-  if (db.list.startsWith('book:') && db.consent && current()) tab = 'stories'
-  else if (!current() || db.list.startsWith('book:')) {
+  if (!current()) {
     db.list = currentList().id
     db.id = currentList().tracks[0]?.id
     db.repeat = 0
     db.speed = 1
     position = 0
   }
-  if (tab === 'local') db.view = db.list
+  db.view = db.list
   const saved = db.records[db.list]
   db.repeat = saved?.repeat ?? db.repeat
   db.speed = saved?.speed ?? db.speed
@@ -469,9 +428,7 @@ async function boot() {
   for (const key of ['toggle', 'previous', 'next', 'forward', 'rewind', 'loop', 'queue'])
     $(key).onclick = () => command(key)
   $('progress').oninput = (e) => seek(Number(e.target.value))
-  $('local').onclick = () => panel('local')
-  $('stories').onclick = () => panel('stories')
-  $('panel').onclick = () => panel(tab)
+  $('panel').onclick = () => panel('local')
   const narrow = compact
   /** Sync the list button with the visible panel. @returns {void} @throws None. */
   const syncPanel = () => {
@@ -482,7 +439,7 @@ async function boot() {
   new MutationObserver(syncPanel).observe(document.body, { attributes: true, attributeFilter: ['class'] })
   syncPanel()
   $('close').onclick = () => {
-    if (phone && tab === 'local' && !picking) panel('local')
+    if (phone && !picking) panel('local')
     else document.body.classList.remove('panel')
   }
   $('lang').onchange = (e) => {

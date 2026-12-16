@@ -1,7 +1,7 @@
-<!-- ports/app/index.html v1.9.2 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/app/index.html v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-15T20:26:10+08:00
-     desc: 关联底部列表按钮和可收起的侧栏。 -->
+     updated: 2026-12-16T08:35:46+08:00
+     desc: 以本地列表标题替代来源切换，保留面板关闭操作。 -->
 <!doctype html>
 <html>
   <head>
@@ -55,9 +55,8 @@
       </section>
       <aside id="library">
         <div class="tabs">
-          <button id="local" data-t="playlist"></button
-          ><button id="stories" data-t="online_stories"></button
-          ><button id="close" data-label="back" data-icon="close"></button>
+          <strong data-t="playlist"></strong>
+          <button id="close" data-label="back" data-icon="close"></button>
         </div>
         <div id="tools"></div>
         <div id="rows"></div>
@@ -74,7 +73,6 @@
     <script src="config.js"></script>
     <script src="icons.js"></script>
     <script src="library.js"></script>
-    <script src="story.js"></script>
     <script src="player.js"></script>
   </body>
 </html>

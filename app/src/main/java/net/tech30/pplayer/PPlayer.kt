@@ -1,7 +1,7 @@
-// PPlayer.kt v1.9.6 | author: Peter | copyright (c) 2026 Peter
+// PPlayer.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T23:11:22+08:00
-// desc: 临时音源读取等待时同步缓冲反馈，释放播放器前先关闭读取游标。
+// updated: 2026-12-16T08:31:54+08:00
+// desc: 仅使用本地文档、文件和内置资源准备播放，拒绝网络地址。
 
 package net.tech30.pplayer
 
@@ -24,7 +24,6 @@ class PPlayer(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
-    private var reading: java.io.Closeable? = null
 
     /** 每次 prepare 递增；异步回调据此丢弃过期结果，避免快速切歌串音。 */
     private var generation = 0
@@ -79,58 +78,23 @@ class PPlayer(private val context: Context) {
      * @param autoplay 准备完成后是否直接播放
      * @return Unit，打开失败经 onReady 报告，播放器初始化失败抛出 RuntimeException
      */
-    fun prepare(uri: Uri, autoplay: Boolean = false) = openSource(uri, autoplay, false)
-
-    /**
-     * 后台打开 HTTP 音频，源准备完成前不暴露给页面控制。
-     * @param uri 已解析的 HTTPS 媒体地址
-     * @return Unit，网络错误通过就绪回调报告，播放器初始化失败抛出 RuntimeException
-     */
-    fun prepareStream(uri: Uri) = openSource(uri, false, true)
-
-    /** 用渐进文件播放已授权的章节。@param transfer 同章传输 @return Unit，初始化失败由就绪回调报告。 */
-    @android.annotation.TargetApi(23)
-    internal fun prepareTemporary(transfer: ListeningCache.Transfer) {
-        val token = ++generation
-        releasePlayer()
-        val media = newPlayer(token, false)
-        player = media
-        try {
-            val stalled = Runnable {
-                if (token == generation && isPrepared) onBuffering?.invoke(true)
-            }
-            val source = transfer.source { waiting ->
-                if (waiting) mainHandler.postDelayed(stalled, 180L)
-                else {
-                    mainHandler.removeCallbacks(stalled)
-                    mainHandler.post { if (token == generation) onBuffering?.invoke(false) }
-                }
-            }
-            reading = source
-            media.setDataSource(source)
-            media.prepareAsync()
-        } catch (_: Exception) {
-            releasePlayer()
-            onReady?.invoke(context.getString(R.string.online_unavailable))
-        }
-    }
+    fun prepare(uri: Uri, autoplay: Boolean = false) = openSource(uri, autoplay)
 
     /**
      * 将耗时的音源打开操作移出主线程，回到主线程后再验证请求是否仍有效。
      * @param uri 音源地址
      * @param autoplay 就绪时是否直接播放
-     * @param remote 是否需要在线来源的请求头
      * @return Unit，打开错误由 onReady 报告，播放器初始化失败抛出 RuntimeException
      */
-    private fun openSource(uri: Uri, autoplay: Boolean, remote: Boolean) {
+    private fun openSource(uri: Uri, autoplay: Boolean) {
         val token = ++generation
         releasePlayer()
         val pending = newPlayer(token, autoplay)
-        val failure = context.getString(if (remote) R.string.online_unavailable else R.string.err_undecodable)
+        val failure = context.getString(R.string.err_undecodable)
         Thread({
             val result = runCatching {
-                if (remote) pending.setDataSource(context, uri, mapOf("User-Agent" to Ting55.USER_AGENT))
-                else pending.setDataSource(context, uri)
+                require(uri.scheme in setOf("content", "file", "android.resource"))
+                pending.setDataSource(context, uri)
             }
             mainHandler.post {
                 if (token != generation || result.isFailure) {
@@ -242,8 +206,6 @@ class PPlayer(private val context: Context) {
     private fun releasePlayer() {
         seekTarget = null
         isPrepared = false
-        runCatching { reading?.close() }
-        reading = null
         player?.let {
             it.setOnPreparedListener(null)
             it.setOnCompletionListener(null)
