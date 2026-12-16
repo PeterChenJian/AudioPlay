@@ -1,9 +1,11 @@
 <!-- README.md v1.9.8 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T14:30+08:00
-     updated: 2026-12-16T08:35:46+08:00
-     desc: 说明纯本地播放、覆盖升级和本地音频权利边界。 -->
+     updated: 2026-12-16T09:30:13+08:00
+     desc: 介绍本地播放、安装和许可，在首页提供英文说明入口。 -->
 
 # PPlayer · 纯听
+
+**简体中文** · [English](README.en.md)
 
 **[仅限非商业使用 · Noncommercial use only](LICENSE)**
 
@@ -16,7 +18,7 @@
 **让聆听回归纯粹。**  
 *Just Listen. Nothing Else.*
 
-**Android 纯净版音频播放器 · 永久免费 · 无广告 · 无需注册**
+**本地音频播放器 · 永久免费 · 无广告 · 无需注册**
 
 打开 PPlayer，选一首本地音乐，或从上次停下的地方继续听。播放时可以看黑胶唱盘缓缓转动，也可以向左滑动，切换到随音乐跳动的频谱。
 
@@ -30,7 +32,7 @@ PPlayer 不收取下载费、订阅费或功能解锁费。播放器只播放设
 
 ## 桌面与 Apple 版本
 
-本地开发版增加了 Windows、Ubuntu、macOS 以及 iPhone 和 iPad 工程。桌面版提供双栏播放器和可置顶的迷你窗口，移动端使用自适应布局。请查看[安装、构建和验证范围](ports/README.md)。上方 APK 下载链接仅供 Android 使用。
+前往 [GitHub Releases](https://github.com/PeterChenJian/PPlayer/releases/latest) 下载 Windows x64 安装程序、Ubuntu amd64 的 DEB 包或 macOS 安装包。macOS 请按芯片选择 Apple 芯片（arm64）或 Intel（x64）。iPhone 和 iPad 目前仅提供 Xcode 工程。桌面版提供双栏播放器和可置顶的迷你窗口，移动端使用自适应布局。请查看[安装、构建和验证范围](ports/README.md)。上方 APK 下载链接仅供 Android 使用。
 
 ## 从本地音乐开始
 
@@ -54,9 +56,9 @@ PPlayer 不收取下载费、订阅费或功能解锁费。播放器只播放设
 
 ## 安装与升级
 
-PPlayer 的 Android 包名为 `net.tech30.pplayer`。首次安装此包时，系统会创建独立的应用数据目录。旧包可以继续使用，播放列表和进度不会自动迁移。请在新应用中重新选择音频目录并添加桌面组件，确认需要的资料已保留后再考虑卸载旧包。
+PPlayer 的 Android 包名为 `net.tech30.pplayer`。如果原应用的包名不同，Android 会将两者视为独立应用。旧应用可以继续使用，播放列表和进度不会自动迁移。请在新应用中重新选择音频目录并添加桌面组件，确认需要的资料已保留后再考虑卸载旧包。
 
-覆盖升级时会保留本地播放列表和进度。上次使用在线队列的用户会回到本地列表。新版不再访问原在线书库，也不主动删除旧版手动缓存的文件。
+使用相同包名和签名覆盖升级时会保留本地播放列表和进度。上次使用在线队列的用户会回到本地列表。新版不再访问原在线书库，也不主动删除旧版手动缓存的文件。
 
 ## 软件许可
 
