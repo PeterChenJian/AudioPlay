@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ja/strings.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ja/strings.xml v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-16T08:31:54+08:00
-     desc: 提供本地播放器文案，删除在线书目、缓存和授权条款。 -->
+     updated: 2026-12-17T09:07:48+08:00
+     desc: 本地化扫描、去重、剩余时间与取消结果，供各平台共享。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">再生</string>
@@ -88,4 +88,11 @@
     <string name="slogan">ただ、聴くことに集中。</string>
     <string name="repeat_shuffle">シャッフル</string>
     <string name="play_loading">読み込み中、タップしてキャンセル</string>
+    <string name="import_found">検出</string>
+    <string name="import_added">追加</string>
+    <string name="import_duplicates">重複</string>
+    <string name="import_skipped">スキップ</string>
+    <string name="import_eta">残り約 %1$d 秒</string>
+    <string name="import_cancelled">キャンセル済み</string>
+    <string name="import_done">取り込み完了</string>
 </resources>

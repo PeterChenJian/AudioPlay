@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values-ko/strings.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values-ko/strings.xml v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-16T08:31:54+08:00
-     desc: 提供本地播放器文案，删除在线书目、缓存和授权条款。 -->
+     updated: 2026-12-17T09:07:48+08:00
+     desc: 本地化扫描、去重、剩余时间与取消结果，供各平台共享。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">재생</string>
@@ -88,4 +88,11 @@
     <string name="slogan">오직 듣는 즐거움.</string>
     <string name="repeat_shuffle">무작위 재생</string>
     <string name="play_loading">로딩 중, 탭하여 취소</string>
+    <string name="import_found">발견</string>
+    <string name="import_added">추가</string>
+    <string name="import_duplicates">중복</string>
+    <string name="import_skipped">건너뜀</string>
+    <string name="import_eta">약 %1$d초 남음</string>
+    <string name="import_cancelled">취소됨</string>
+    <string name="import_done">가져오기 완료</string>
 </resources>

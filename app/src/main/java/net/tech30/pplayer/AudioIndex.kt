@@ -1,7 +1,7 @@
-// AudioIndex.kt v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// AudioIndex.kt v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 递归扫描 SAF 目录，将音频和已知加密格式交给导入检测，迁入 PPlayer 包。
+// updated: 2026-12-17T09:07:48+08:00
+// desc: 使用带目录去重的迭代遍历，逐个发送候选音频并允许取消。
 
 package net.tech30.pplayer
 
@@ -102,75 +102,57 @@ object AudioIndex {
     }
 
     /**
-     * 递归展开一个目录 URI，返回其中的音频文件。
-     *
-     * 深度与数量都有上限：SAF 目录可能极深或含海量文件，一次抓太多会把主线程
-     * 拖到 ANR（本项目踩过）。调用方应在后台线程执行并回投结果。
+     * 按提供方与文档编号识别同一文件，兼容单选、父目录和子目录的不同授权 URI。
+     * @param uri 本地媒体地址
+     * @return 稳定来源键，非文档地址回退到原 URI，无异常
      */
-    fun listAudioInDirectory(context: Context, tree: Uri, maxFiles: Int = 500): List<Uri> {
-        val out = ArrayList<Uri>()
-        // ACTION_OPEN_DOCUMENT_TREE 返回的是 tree URI，必须用 getTreeDocumentId 取根文档 id；
-        // 对它调 getDocumentId() 会抛 IllegalArgumentException。
-        val rootDocId = try {
-            DocumentsContract.getTreeDocumentId(tree)
-        } catch (e: Exception) {
-            android.util.Log.w("AudioIndex", "getTreeDocumentId failed for $tree", e)
-            return out
-        }
-        walk(context, tree, rootDocId, out, 0, maxFiles)
-        return out
-    }
+    fun sourceKey(uri: Uri): String = runCatching {
+        "doc:${uri.authority}:${DocumentsContract.getDocumentId(uri)}"
+    }.getOrElse { uri.toString() }
 
     /**
-     * 展开文档树的一层并收集候选音频。
-     * @param context 用于访问文档提供方
-     * @param tree 用户授权的树 URI
-     * @param dirDocId 当前目录文档 ID
-     * @param out 候选 URI 的输出列表
-     * @param depth 当前递归深度
-     * @param maxFiles 全局候选数量上限
+     * 在后台按层扫描目录，每次仅持有一个游标。独立的坏目录不影响其他目录。
+     * @param context 应用上下文
+     * @param tree 用户授权的树
+     * @param signal 停止查询的取消信号
+     * @param found 接收候选 URI 与文件名
+     * @param failed 记录无法访问的目录
+     * @return Unit，取消或读失败时释放游标
+     * @throws IllegalArgumentException 根地址不是有效的目录
      */
-    private fun walk(context: Context, tree: Uri, dirDocId: String, out: MutableList<Uri>, depth: Int, maxFiles: Int) {
-        if (depth > MAX_DEPTH || out.size >= maxFiles) return
-        val children = try {
-            DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirDocId)
-        } catch (e: Exception) {
-            android.util.Log.w("AudioIndex", "buildChildUri failed for $dirDocId", e)
-            return
-        }
-        val columns = arrayOf(
-            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_MIME_TYPE,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-        )
-        var cursor: Cursor? = null
-        try {
-            cursor = context.contentResolver.query(children, columns, null, null, null)
-        } catch (e: Exception) {
-            android.util.Log.w("AudioIndex", "query children failed for $children", e)
-            return
-        }
-        if (cursor == null) {
-            android.util.Log.w("AudioIndex", "query returned null cursor for $children")
-            return
-        }
-        cursor?.use {
-            val idIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val mimeIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-            val nameIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            if (idIdx < 0 || mimeIdx < 0) return
-            while (it.moveToNext()) {
-                if (out.size >= maxFiles) return
-                val childId = it.getString(idIdx) ?: continue
-                val mime = it.getString(mimeIdx) ?: ""
-                val name = if (nameIdx >= 0) it.getString(nameIdx) ?: childId else childId
-                val childUri = DocumentsContract.buildDocumentUriUsingTree(tree, childId)
-                when {
-                    DocumentsContract.Document.MIME_TYPE_DIR == mime ->
-                        walk(context, tree, childId, out, depth + 1, maxFiles)
-                    mime.startsWith("audio/") || DecoderProbe.hasProtectedSuffix(name) ||
-                        looksLikeAudio(context, childUri) -> out.add(childUri)
-                }
+    fun scan(context: Context, tree: Uri, signal: android.os.CancellationSignal,
+             found: (Uri, String?) -> Unit, failed: () -> Unit) {
+        val pending = java.util.ArrayDeque<String>()
+        val visited = HashSet<String>()
+        pending.add(DocumentsContract.getTreeDocumentId(tree))
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        while (pending.isNotEmpty() && !signal.isCanceled) {
+            val parent = pending.removeFirst()
+            if (!visited.add(parent)) continue
+            try {
+                val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
+                context.contentResolver.query(children, columns, null, null, null, signal)?.use { cursor ->
+                    val id = cursor.getColumnIndexOrThrow(columns[0])
+                    val type = cursor.getColumnIndexOrThrow(columns[1])
+                    val label = cursor.getColumnIndex(columns[2])
+                    while (!signal.isCanceled && cursor.moveToNext()) {
+                        val child = cursor.getString(id) ?: continue
+                        val mime = cursor.getString(type).orEmpty()
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            pending.add(child)
+                            continue
+                        }
+                        val name = if (label >= 0) cursor.getString(label) else null
+                        val candidate = name ?: child
+                        if (mime.startsWith("audio/") || DecoderProbe.hasProtectedSuffix(candidate) ||
+                            candidate.substringAfterLast('.', "").lowercase(Locale.ROOT) in AUDIO_EXT) {
+                            found(DocumentsContract.buildDocumentUriUsingTree(tree, child), name)
+                        }
+                    }
+                } ?: failed()
+            } catch (_: Exception) {
+                if (!signal.isCanceled) failed()
             }
         }
     }
@@ -191,5 +173,4 @@ object AudioIndex {
         0L
     }
 
-    private const val MAX_DEPTH = 6
 }

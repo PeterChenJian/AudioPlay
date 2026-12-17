@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T08:33:00+08:00
-// desc: 验证旧版在线状态回退本地进度，拒绝网络地址并测试本地播放与组件。
+// updated: 2026-12-17T09:13:07+08:00
+// desc: 验证大目录渐进导入、播放、取消、深层同名文件和重复导入。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -198,6 +198,29 @@ module.exports = async function smoke(win, mini, app, native) {
     await legacyReload
     await wait("ready && !playing && db.records.demo.id==='demo_two' && Math.abs(position-2)<.3")
     console.log('PASS local-only upgrade, import, EQ, widget, seeking, per-list resume, speed, deletion, reload, mobile layout')
+    win.setSize(1120, 780)
+    const fixture = path.join(process.env.PPLAYER_TEST_DIR, 'fixture')
+    const deep = path.join(fixture, 'a/b/c/d/e/f/g/h')
+    await fs.mkdir(deep, { recursive: true })
+    const sample = path.join(__dirname, 'track_one.wav')
+    for (let i = 0; i < 1200; i++) await fs.link(sample, path.join(fixture, i + '.wav'))
+    await fs.link(sample, path.join(deep, '0.wav'))
+    const before = await run("panel('local');currentList().tracks.length")
+    await run("void add(true)")
+    await wait("!$('importPanel').hidden && currentList().tracks.length>" + before)
+    await run("load(currentList().id,currentList().tracks.at(-1).id,true);$('cancelImport').click()")
+    await wait("!importing && playing")
+    const partial = await run("currentList().tracks.length")
+    assert(partial > before && partial < before + 1201)
+    await run("panel('local');void add(true)")
+    await wait("!$('importPanel').hidden")
+    await snap('import')
+    await wait("!importing")
+    assert.equal(await run('currentList().tracks.length'), before + 1201)
+    await fs.link(sample, path.join(deep, 'delta.wav'))
+    await run("add(true)")
+    assert.equal(await run('currentList().tracks.length'), before + 1202)
+    console.log('PASS cancellation, playback, 1201 files, 8 nested directories, delta +1')
     app.exit(0)
   } catch (error) {
     console.error(error)

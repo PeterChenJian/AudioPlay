@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/layout/activity_main.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/layout/activity_main.xml v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-16T08:31:54+08:00
-     desc: 列表面板直接进入本地库，移除在线标签和授权开关。 -->
+     updated: 2026-12-17T09:07:48+08:00
+     desc: 在列表上方显示扫描进度、统计和取消按钮，切换列表仍可操作。 -->
 
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -346,6 +346,43 @@
                     android:text="@string/edit"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/importPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/importDetail"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+                    <Button
+                        android:id="@+id/importCancel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:text="@string/cancel"
+                        android:textColor="@color/accent" />
+                </LinearLayout>
+                <android.widget.ProgressBar
+                    android:id="@+id/importBar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:progressTint="@color/accent"
+                    android:indeterminateTint="@color/accent" />
             </LinearLayout>
 
             <!-- 第一层：播放列表选择。列表再多也竖向滚动，不再横向溢出 -->

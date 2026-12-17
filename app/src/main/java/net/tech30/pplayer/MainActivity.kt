@@ -1,7 +1,7 @@
-// MainActivity.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-16T08:35:46+08:00
-// desc: 只展示本地列表和曲目，移除在线入口及授权回调。
+// updated: 2026-12-17T09:10:25+08:00
+// desc: 展示渐进导入进度与取消操作，新增时保持播放队列位置。
 
 package net.tech30.pplayer
 
@@ -51,7 +51,6 @@ class MainActivity : Activity() {
     private var lastRenderedPositionMs = -1
     /** 抽屉打开时刻，用于忽略「打开」那一下被补派成列表点击的幽灵事件。 */
     private var sheetOpenedAtMs = 0L
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val ticker = Handler(Looper.getMainLooper())
 
     private enum class PickKind { Files, Folder }
@@ -479,6 +478,7 @@ class MainActivity : Activity() {
             closeSheet()
         }
 
+        binding.importCancel.setOnClickListener { ImportJob.cancel() }
         binding.addFileButton.setOnClickListener { launchPicker(PickKind.Files) }
         binding.addFolderButton.setOnClickListener { launchPicker(PickKind.Folder) }
     }
@@ -778,6 +778,7 @@ class MainActivity : Activity() {
      * @param requestCode 文件或目录选择请求码
      * @param resultCode 系统返回的操作结果
      * @param data 用户授权的内容 URI
+     * @return Unit，忽略取消或空选择，无异常。
      */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -785,86 +786,52 @@ class MainActivity : Activity() {
 
         if (requestCode == REQ_FOLDER) {
             val tree = data.data ?: return
-            persistPermission(tree)
-            importAsync { AudioIndex.listAudioInDirectory(applicationContext, tree) }
+            ImportJob.start(applicationContext, tree, emptyList())
             return
         }
         if (requestCode != REQ_FILES) return
-
-        val targets = ArrayList<Uri>()
         val clip = data.clipData
-        if (clip != null) {
-            for (i in 0 until clip.itemCount) targets.add(clip.getItemAt(i).uri)
-        } else {
-            data.data?.let { targets.add(it) }
-        }
-        if (targets.isEmpty()) return
-        targets.forEach { persistPermission(it) }
-        importAsync { targets }
+        val targets = if (clip == null) listOfNotNull(data.data)
+            else (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        if (targets.isNotEmpty()) ImportJob.start(applicationContext, null, targets)
     }
 
-    private fun persistPermission(uri: Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (e: Exception) {
-            // 部分 provider 不支持持久化授权；本次会话内仍可用，忽略即可
-        }
-    }
-
-    /**
-     * 在后台扫描并探测文件，同一批次的结果独立统计并提交到原目标列表。
-     * @param select 待探测的 URI，目录递归也在后台执行
-     */
-    private fun importAsync(select: () -> List<Uri>) {
-        val targetId = library.currentId
-        val context = applicationContext
-        setStatus(getString(R.string.scanning))
-        Thread {
-            var encrypted = 0
-            var unsupported = 0
-            val candidates = runCatching(select).getOrDefault(emptyList()).distinct()
-            val tracks = candidates.mapNotNull { uri ->
-                val name = AudioIndex.displayName(uri, context)
-                when (DecoderProbe.probe(context, uri, name)) {
-                    DecoderProbe.Result.AUDIO -> Track(name, uri)
-                    DecoderProbe.Result.ENCRYPTED -> { encrypted++; null }
-                    DecoderProbe.Result.UNSUPPORTED -> { unsupported++; null }
+    private val importObserver: (String, Boolean, Boolean, Int, Int, Int, String) -> Unit =
+        { target, changed, done, total, processed, seconds, message ->
+            binding.importPanel.visibility = if (done) View.GONE else View.VISIBLE
+            binding.addFileButton.isEnabled = done
+            binding.addFolderButton.isEnabled = done
+            binding.importBar.isIndeterminate = total == 0
+            if (total > 0) {
+                binding.importBar.max = total
+                binding.importBar.progress = processed
+            }
+            binding.importDetail.text = if (total == 0) message else
+                "$processed/$total · " + (100L * processed / total) + "% · " +
+                    getString(R.string.import_eta, seconds.coerceAtLeast(1)) + "\n" + message
+            if (changed) {
+                renderPlaylists()
+                if (target == library.currentId) {
+                    if (playback?.listId == target && playback?.queue?.isEmpty == true)
+                        loadQueue(startAt = 0, autoplay = false)
+                    refreshSheet()
+                    renderEditActions(trackAdapter.checkedCount)
                 }
             }
-            mainHandler.post { finishImport(targetId, tracks, encrypted, unsupported) }
-        }.start()
-    }
-
-    /**
-     * 将检查通过的曲目写入列表，并汇报本次实际导入结果。
-     * @param targetId 发起导入时的列表 ID
-     * @param tracks 通过检查的曲目
-     * @param encrypted 已跳过的加密文件数
-     * @param unsupported 其余未通过检查的文件数
-     * @return Unit，无额外异常
-     */
-    private fun finishImport(targetId: String, tracks: List<Track>, encrypted: Int, unsupported: Int) {
-        val added = library.addTracks(targetId, tracks)
-        if (isDestroyed || isFinishing) return
-        if (added > 0 && targetId == library.currentId) {
-            if (playback?.listId == targetId && playback?.queue?.isEmpty == true) loadQueue(startAt = 0, autoplay = false)
-            else refreshSheet()
-            renderEditActions(trackAdapter.checkedCount)
+            if (done) {
+                setStatus(message)
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
         }
-        val message = if (encrypted + unsupported > 0)
-            getString(R.string.import_summary, added, encrypted, unsupported)
-        else getString(if (added > 0) R.string.added_format else R.string.add_failed, added)
-        setStatus(message)
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
 
     // endregion
 
     // region 生命周期
 
-    /** 回到前台时重建进度显示和动画状态。 */
+    /** 回到前台时绑定导入进度并重建动画状态。返回 Unit，无异常。 */
     override fun onResume() {
         super.onResume()
+        ImportJob.observer = importObserver
         resumed = true
         updateProgress()
         ticker.postDelayed(tickRunnable, PROGRESS_INTERVAL_MS)
@@ -884,6 +851,7 @@ class MainActivity : Activity() {
     /** 断开页面和服务的连接，播放资源由服务释放。@return Unit，无异常。 */
     override fun onDestroy() {
         ticker.removeCallbacks(tickRunnable)
+        if (ImportJob.observer === importObserver) ImportJob.observer = null
         playback?.onChanged = null
         if (serviceBound) unbindService(playbackConnection)
         super.onDestroy()

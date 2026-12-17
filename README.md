@@ -1,7 +1,7 @@
-<!-- README.md v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- README.md v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-16T09:30:13+08:00
-     updated: 2026-12-16T09:41:01+08:00
-     desc: Show the English guide by default on GitHub and link directly to the Simplified Chinese guide. -->
+     updated: 2026-12-17T09:14:41+08:00
+     desc: Document incremental folder import and cancellation. -->
 
 # PPlayer · 纯听
 
@@ -39,6 +39,9 @@ The desktop app has a two-pane layout and an always-on-top mini player. The mobi
 
 1. Tap the playlist icon on the right of the player. Choose an existing playlist or tap **New**. Tap a playlist name to browse its tracks, or tap ▶ beside it to close the panel and resume playback.
 2. Tap **Add file** or **Add folder** and select audio using the Android file picker. PPlayer reports encrypted or unreadable files it skips. Supported formats depend on your device’s decoders.
+
+   Play new tracks as they appear. Once scanning finishes, the progress bar shows the remaining time estimate. Cancelling keeps tracks already added. Select the same folder again to add missing files to this playlist. Existing entries stay in place, and files with the same name in different folders are kept separately.
+
 3. Tap a track to play it. While a file opens or buffers, tap the spinner to cancel. Drag the seek bar, jump five seconds in either direction, skip tracks, or cycle through repeat off, repeat all, repeat one and shuffle. The media notification lets you control playback with the screen locked.
 4. Each playlist remembers its track, position, playback state, repeat mode and speed. Even the same track can have a different position in each playlist. When you switch back or reopen the app, a playing list resumes and a paused list stays paused. New playlists wait for you to start playback. Deleting a playlist clears its saved position.
 5. Tap the speed next to the repeat mode to change it from 0.5× to 2×. This requires Android 6.0 or later and a compatible decoder.

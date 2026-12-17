@@ -1,7 +1,7 @@
-<!-- ports/app/index.html v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/app/index.html v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-16T08:35:46+08:00
-     desc: 以本地列表标题替代来源切换，保留面板关闭操作。 -->
+     updated: 2026-12-17T09:11:41+08:00
+     desc: 在曲目区上方固定导入进度与取消操作。 -->
 <!doctype html>
 <html>
   <head>
@@ -59,6 +59,11 @@
           <button id="close" data-label="back" data-icon="close"></button>
         </div>
         <div id="tools"></div>
+        <div id="importPanel" hidden>
+          <div role="status" id="importDetail"></div>
+          <button id="cancelImport"></button>
+          <progress id="importProgress" aria-labelledby="importDetail"></progress>
+        </div>
         <div id="rows"></div>
         <div id="foot"></div>
       </aside>

@@ -1,7 +1,7 @@
-<!-- app/src/main/res/values/strings.xml v1.9.8 | author: Peter | copyright (c) 2026 Peter
+<!-- app/src/main/res/values/strings.xml v1.9.9 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T15:00+08:00
-     updated: 2026-12-16T08:31:54+08:00
-     desc: 提供本地播放器文案，删除在线书目、缓存和授权条款。 -->
+     updated: 2026-12-17T09:07:48+08:00
+     desc: 本地化扫描、去重、剩余时间与取消结果，供各平台共享。 -->
 <resources>
     <string name="app_name">PPlayer</string>
     <string name="play">Play</string>
@@ -89,4 +89,11 @@
     <string name="brand_full" translatable="false">PPlayer · Pure Player</string>
     <string name="repeat_shuffle">Shuffle</string>
     <string name="play_loading">Loading, tap to cancel</string>
+    <string name="import_found">Found</string>
+    <string name="import_added">Added</string>
+    <string name="import_duplicates">Duplicates</string>
+    <string name="import_skipped">Skipped</string>
+    <string name="import_eta">About %1$d s left</string>
+    <string name="import_cancelled">Cancelled</string>
+    <string name="import_done">Import complete</string>
 </resources>

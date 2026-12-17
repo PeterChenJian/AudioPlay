@@ -1,7 +1,7 @@
-// ports/desktop/main.cjs v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// ports/desktop/main.cjs v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T08:33:00+08:00
-// desc: 仅允许已导入文件通过本地媒体协议播放，移除联网、缓存与下载接口。
+// updated: 2026-12-17T09:13:07+08:00
+// desc: 按需返回可播放的本地文件批次并报告扫描进度。
 
 const { app, nativeImage, BrowserWindow, ipcMain, dialog, protocol, Menu } = require('electron')
 const fs = require('node:fs/promises')
@@ -66,38 +66,52 @@ async function playable(a) {
   media.set(id, { url })
   return 'ppmedia://audio/' + id
 }
-/** Import individual files or recursively enumerate selected folders. @param {boolean} folder Select directories. @returns {Promise<object[]>} Stable references. @throws Error if library cannot be saved. */
+const extensions = ['mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'aiff', 'webm', 'm4b', 'mp4', 'oga']
+let importing
+/** Open a local selection. @param {boolean} folder Choose folders. @returns {Promise<boolean>} Selection accepted. @throws Error on dialog failure. */
 async function pick(folder) {
-  const ext = ['mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'aiff', 'webm', 'm4b', 'mp4', 'oga']
   const { filePaths } = test
-    ? { filePaths: [path.join(__dirname, 'track_one.wav')] }
+    ? { filePaths: [folder ? path.join(root, 'fixture') : path.join(__dirname, 'track_one.wav')] }
     : await dialog.showOpenDialog(win, {
         properties: [folder ? 'openDirectory' : 'openFile', 'multiSelections'],
-        filters: [{ name: 'Audio', extensions: ext }],
+        filters: [{ name: 'Audio', extensions }],
       })
-  const found = [],
-    todo = [...filePaths]
-  while (todo.length) {
-    const file = todo.pop(),
-      info = await fs.lstat(file).catch(() => null)
-    if (info?.isDirectory()) {
-      for (const name of await fs.readdir(file).catch(() => []))
-        if (!name.startsWith('.')) todo.push(path.join(file, name))
-    } else if (info?.isFile() && ext.includes(path.extname(file).slice(1).toLowerCase())) {
-      const id = createHash('sha256').update(file).digest('hex')
-      files[id] = file
-      found.push({
-        id,
-        title: path.basename(file, path.extname(file)),
-        ext: path.extname(file).slice(1).toUpperCase(),
-      })
-    }
+  importing = { todo: filePaths, pending: [], found: 0, skipped: 0, first: true }
+  return !!filePaths.length
+}
+/** Enumerate ahead of the renderer and checkpoint a playable batch. @returns {Promise<object>} Progress and tracks. @throws Error on persistence failure. */
+async function importNext() {
+  const job = importing
+  const { todo, pending } = job
+  const deadline = Date.now() + 80
+  for (let i = 0; todo.length && i < 512 && Date.now() < deadline; i++) {
+    const file = todo.pop()
+    try {
+      const info = await fs.lstat(file)
+      if (info.isDirectory()) {
+        for (const name of await fs.readdir(file))
+          if (!name.startsWith('.')) todo.push(path.join(file, name))
+      } else if (info.isFile() && extensions.includes(path.extname(file).slice(1).toLowerCase())) {
+        pending.push(file)
+        job.found++
+        if (job.first) break
+      }
+    } catch { job.skipped++ }
   }
-  if (found.length) {
+  const tracks = []
+  let dirty = false
+  for (const file of pending.splice(0, 192)) {
+    const id = createHash('sha256').update(file).digest('hex')
+    if (files[id] !== file) dirty = true
+    files[id] = file
+    tracks.push({ id, title: path.basename(file, path.extname(file)), ext: path.extname(file).slice(1).toUpperCase() })
+  }
+  if (dirty) {
     await fs.writeFile(db + '.tmp', JSON.stringify(files), { mode: 0o600 })
     await fs.rename(db + '.tmp', db)
   }
-  return found.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
+  if (tracks.length) job.first = false
+  return { tracks, found: job.found, skipped: job.skipped, scanning: !!todo.length, done: !todo.length && !pending.length }
 }
 /** Create an isolated player or floating controller. @param {boolean} small Mini view flag. @returns {BrowserWindow} New window. @throws Error if Electron cannot create a window. */
 function windowFor(small) {
@@ -147,6 +161,11 @@ async function invoke(event, key, a = {}) {
   switch (key) {
     case 'pick':
       return pick(a.folder)
+    case 'importNext':
+      return importNext()
+    case 'closeImport':
+      importing = null
+      return true
     case 'source':
       return playable(a)
     case 'status':

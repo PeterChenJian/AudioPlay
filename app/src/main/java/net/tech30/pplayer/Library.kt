@@ -1,7 +1,7 @@
-// Library.kt v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// Library.kt v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-16T08:35:46+08:00
-// desc: 恢复旧版内置曲目的实际资源并使用稳定标识，防止删除资源后编号变化。
+// updated: 2026-12-17T09:15:30+08:00
+// desc: 将已去重的批次追加到目标列表，原子保存快照，避免反复解析全表 URI。
 
 package net.tech30.pplayer
 
@@ -138,6 +138,8 @@ class Library private constructor(private val context: Context) {
     val playlists: MutableList<PlaylistModel> = mutableListOf()
     var currentId: String = ""
 
+    private val writer = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
+        java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.LinkedBlockingQueue())
     init {
         load()
         if (playlists.isEmpty()) seed()
@@ -193,29 +195,20 @@ class Library private constructor(private val context: Context) {
         return true
     }
 
-    /** 追加曲目，按 key 去重；返回真正新增的条数。 */
-/**
-     * 批量加入曲目，按 key 去重（同一首歌不会重复出现在列表里）。
-     *
-     * @param playlistId 目标列表 id
-     * @param incoming 待加入曲目
-     * @return 实际新增的条数（已存在的被跳过）
+    /**
+     * 追加由唯一的 ImportJob 在后台按来源去重后的批次。
+     * @param playlistId 原始目标列表
+     * @param incoming 已排除原列表及本次重复来源的曲目
+     * @return 实际新增数，列表已删除时返回零，无异常。
      */
-    fun addTracks(playlistId: String, incoming: List<Track>): Int {
+    fun appendImported(playlistId: String, incoming: List<Track>): Int {
         val model = playlist(playlistId) ?: return 0
-        val existing = model.tracks.mapTo(HashSet()) { it.key }
-        var added = 0
-        for (track in incoming) {
-            if (existing.add(track.key)) {
-                model.tracks.add(track)
-                added++
-            }
-        }
-        if (added > 0) save()
-        return added
+        model.tracks.addAll(incoming)
+        save()
+        return incoming.size
     }
 
-/**
+    /**
      * 按 key 批量移除曲目。
      *
      * @param playlistId 目标列表 id
@@ -274,16 +267,21 @@ class Library private constructor(private val context: Context) {
 
     private val storeFile get() = java.io.File(context.filesDir, STORE_NAME)
 
+    /** 保存不可变曲目快照，只保留最新的待写入版本。@return Unit，写入失败保留旧文件并记录错误。 */
     fun save() {
-        try {
-            val root = JSONObject().apply {
-                put("version", 1)
-                put("currentId", currentId)
-                put("playlists", JSONArray().apply { playlists.forEach { put(it.toJson()) } })
+        val selected = currentId
+        val snapshot = playlists.map { it.copy(tracks = it.tracks.toMutableList()) }
+        writer.queue.clear()
+        writer.execute {
+            try {
+                val root = JSONObject().put("version", 1).put("currentId", selected)
+                    .put("playlists", JSONArray().apply { snapshot.forEach { put(it.toJson()) } })
+                val temp = java.io.File(context.filesDir, "$STORE_NAME.tmp")
+                temp.writeText(root.toString())
+                android.system.Os.rename(temp.path, storeFile.path)
+            } catch (e: Exception) {
+                android.util.Log.w("Library", "save failed", e)
             }
-            storeFile.writeText(root.toString())
-        } catch (e: Exception) {
-            android.util.Log.w("Library", "save failed", e)
         }
     }
 

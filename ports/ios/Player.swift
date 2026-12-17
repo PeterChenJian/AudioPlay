@@ -1,7 +1,7 @@
-// ports/ios/Player.swift v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Player.swift v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T08:33:00+08:00
-// desc: 仅从内置资源和已导入文档创建播放项，移除网络音源与缓存桥接。
+// updated: 2026-12-17T09:14:41+08:00
+// desc: 按需分批访问授权目录和复制音频，让 iPhone 和 iPad 可边导入边播放。
 
 import UIKit
 import WebKit
@@ -48,6 +48,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
     private var browser: WKWebView!
     private let player = AVPlayer()
     private var pickerReply: Reply?
+    private var importing: LocalImport?
     private var ready = false
     private var queued: String?
     private var generation = -1
@@ -274,6 +275,16 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
                 let sheet = UIAlertController(title: "PPlayer", message: a["hint"] as? String, preferredStyle: .alert)
                 sheet.addAction(UIAlertAction(title: "OK", style: .default))
                 present(sheet, animated: true)
+            case "importNext":
+                guard let job = importing else { throw URLError(.cancelled) }
+                Task {
+                    let batch = await job.next()
+                    replyHandler(["tracks": batch.tracks, "found": batch.found, "skipped": batch.skipped,
+                                  "scanning": batch.scanning, "done": batch.done], nil)
+                }
+                return
+            case "closeImport":
+                importing = nil
             case "pick":
                 guard pickerReply == nil else { throw URLError(.cancelled) }
                 let folder = a["folder"] as? Bool == true
@@ -295,42 +306,94 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandlerWithRe
     /// - Parameter controller: Cancelled document picker.
     /// - Returns: Void. Does not throw.
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        pickerReply?([], nil)
+        pickerReply?(false, nil)
         pickerReply = nil
     }
 
-    /// Copy selected files into the sandbox to preserve access on restart.
+    /// Hand off authorized roots to the background importer.
     /// - Parameters:
     ///   - controller: Completed document picker.
-    ///   - urls: User-authorized files and directories.
-    /// - Returns: Void. Skips unreadable and unsupported entries.
+    ///   - urls: Selected documents or directories.
+    /// - Returns: Void. Does not throw.
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        let directory = library
-        Task {
-            let result = await Task.detached(priority: .userInitiated) {
-                var files: [[String: String]] = []
-                let fm = FileManager.default
-                for url in urls {
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    let entries = url.hasDirectoryPath ? fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])?.allObjects as? [URL] ?? [] : [url]
-                    for file in entries {
-                        let ext = file.pathExtension.lowercased()
-                        guard ["mp3","m4a","aac","flac","wav","aiff","m4b","mp4","caf"].contains(ext),
-                              let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-                              values.isRegularFile == true, values.isSymbolicLink != true else { continue }
-                        let id = SHA256.hash(data: Data(file.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined() + "." + ext
-                        let dest = directory.appendingPathComponent(id)
-                        if !fm.fileExists(atPath: dest.path) {
-                            do { try fm.copyItem(at: file, to: dest) } catch { continue }
-                        }
-                        files.append(["id": id, "title": file.deletingPathExtension().lastPathComponent, "ext": ext])
-                    }
+        importing = LocalImport(urls, library)
+        pickerReply?(!urls.isEmpty, nil)
+        pickerReply = nil
+    }
+}
+
+
+/// Keep each security scope until its pending copies are complete or the job is cancelled.
+private actor LocalImport {
+    struct Batch: Sendable {
+        let tracks: [[String: String]]
+        let found, skipped: Int
+        let scanning, done: Bool
+    }
+    private var roots: [URL]
+    private let destination: URL
+    private var scope: URL?
+    private var iterator: FileManager.DirectoryEnumerator?
+    private var pending = [URL]()
+    private var found = 0
+    private var skipped = 0
+
+    /// Create a lazy scan.
+    /// - Parameters:
+    ///   - urls: Authorized roots.
+    ///   - directory: Private playback directory.
+    /// - Returns: Initialized job. Does not throw.
+    init(_ urls: [URL], _ directory: URL) {
+        roots = urls.reversed()
+        destination = directory
+    }
+
+    /// Release any remaining permission. Returns nothing and does not throw.
+    deinit { scope?.stopAccessingSecurityScopedResource() }
+
+    /// Scan ahead and copy a time-limited batch. Unreadable items increment the skip count.
+    /// - Returns: Playable references and cumulative counters. Does not throw.
+    func next() -> Batch {
+        let fm = FileManager.default
+        let deadline = Date().addingTimeInterval(0.12)
+        var tracks = [[String: String]]()
+        while tracks.count < 64 && Date() < deadline {
+            if iterator == nil && pending.isEmpty {
+                scope?.stopAccessingSecurityScopedResource()
+                scope = nil
+                guard let root = roots.popLast() else { break }
+                if root.startAccessingSecurityScopedResource() { scope = root }
+                if root.hasDirectoryPath {
+                    iterator = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+                                             options: [.skipsHiddenFiles, .skipsPackageDescendants])
+                    if iterator == nil { skipped += 1 }
+                } else {
+                    pending.append(root)
+                    found += 1
                 }
-                return files
-            }.value
-            pickerReply?(result, nil)
-            pickerReply = nil
+            }
+            while let scan = iterator, pending.count < 256 && Date() < deadline {
+                guard let file = scan.nextObject() as? URL else { iterator = nil; break }
+                if !["mp3","m4a","aac","flac","wav","aiff","m4b","mp4","caf"].contains(file.pathExtension.lowercased()) { continue }
+                pending.append(file)
+                found += 1
+                if found == 1 { break }
+            }
+            guard !pending.isEmpty else { continue }
+            let file = pending.removeFirst()
+            let ext = file.pathExtension.lowercased()
+            guard ["mp3","m4a","aac","flac","wav","aiff","m4b","mp4","caf"].contains(ext),
+                  let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { skipped += 1; continue }
+            let id = SHA256.hash(data: Data(file.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined() + "." + ext
+            let dest = destination.appendingPathComponent(id)
+            if !fm.fileExists(atPath: dest.path) {
+                do { try fm.copyItem(at: file, to: dest) } catch { skipped += 1; continue }
+            }
+            tracks.append(["id": id, "title": file.deletingPathExtension().lastPathComponent, "ext": ext])
+            if found == 1 { break }
         }
+        let scanning = iterator != nil || !roots.isEmpty
+        return Batch(tracks: tracks, found: found, skipped: skipped, scanning: scanning, done: !scanning && pending.isEmpty)
     }
 }

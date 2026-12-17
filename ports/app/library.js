@@ -1,7 +1,7 @@
-// ports/app/library.js v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// ports/app/library.js v1.9.9 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T08:35:46+08:00
-// desc: 仅恢复本地清单与播放记录，移除来源切换状态。
+// updated: 2026-12-17T09:15:30+08:00
+// desc: 渐进导入时追加可播放曲目，完成后恢复列表排序和播放位置。
 
 /** Resolve a UI element. @param {string} id DOM id. @returns {HTMLElement|null} Element. @throws None. */
 const $ = (id) => document.getElementById(id)
@@ -154,22 +154,91 @@ function row(name, info, play, index, active = false) {
   $('rows').append(r)
   return r
 }
-/** Import via the native picker and deduplicate by stable identifier. @param {boolean} folder Request a directory. @returns {Promise<void>} Completed. @throws Error on native picker failure. */
+/** Sort imported tracks or the entire playlist. @param {Array} tracks Rows. @param {string} key Order. @returns {void} @throws None. */
+function sortTracks(tracks, key) {
+  const collator = new Intl.Collator(undefined, { numeric: true })
+  tracks.sort((a, b) => (key.includes('name')
+    ? collator.compare(titleOf(a), titleOf(b))
+    : a.date - b.date) * (key.endsWith('desc') ? -1 : 1))
+}
+
+let importing = false
+/** Import batches into the original playlist. @param {boolean} folder Choose directories. @returns {Promise<void>} Completed or cancelled. @throws None, failures are shown inline. */
 async function add(folder) {
-  const list = currentList(),
-    tracks = await host.call('pick', { folder })
-  if (!tracks.length) return notice(t('add_failed'))
-  const known = new Set(list.tracks.map((x) => x.id))
-  let n = 0
-  for (const x of tracks)
-    if (!known.has(x.id)) {
-      list.tracks.push({ ...x, date: Date.now() + n++ })
-      known.add(x.id)
+  if (importing) return
+  importing = true
+  const list = currentList(), known = new Set(list.tracks.map((x) => x.id))
+  const fresh = new Set()
+  const bar = $('importProgress'), cancel = $('cancelImport')
+  let cancelled = false, added = 0, processed = 0, skipped = 0
+  cancel.textContent = t('cancel')
+  cancel.onclick = () => { cancelled = true }
+  const summary = () => [t('import_added') + ' ' + added, t('import_duplicates') + ' ' + (processed - added),
+    t('import_skipped') + ' ' + skipped].join(' · ')
+  try {
+    if (!(await host.call('pick', { folder }))) return
+    const start = performance.now()
+    $('importPanel').hidden = false
+    $('importDetail').textContent = t('scanning')
+    bar.removeAttribute('value')
+    renderList()
+    while (!cancelled && db.lists.includes(list)) {
+      const batch = await host.call('importNext', {})
+      if (cancelled || !db.lists.includes(list)) break
+      const first = list.tracks.length
+      skipped = batch.skipped
+      for (const track of batch.tracks) {
+        processed++
+        if (known.has(track.id)) continue
+        list.tracks.push({ ...track, date: Date.now() })
+        fresh.add(track.id)
+        known.add(track.id)
+        added++
+      }
+      if (first < list.tracks.length) {
+        try { save() } catch (error) {
+          list.tracks.length = first
+          throw error
+        }
+        if (list.id === db.list && !current()) load(list.id, list.tracks[0].id, false)
+        else if (phone && picking) renderList()
+        else if (list === currentList()) {
+          if (!first) $('rows').replaceChildren()
+          for (let i = first; i < list.tracks.length; i++) appendTrack(list, list.tracks[i], i)
+          if (!editing) $('foot').replaceChildren(el('span', '', t('tracks_count_format', list.tracks.length)))
+        }
+      }
+      const total = batch.found
+      let label = t('scanning') + ' ' + t('import_found') + ' ' + total
+      if (!batch.scanning && total && processed) {
+        bar.max = total
+        bar.value = processed
+        const seconds = Math.ceil((performance.now() - start) * (total - processed) / processed / 1000)
+        label = processed + '/' + total + ' · ' + Math.floor(100 * processed / total) + '% · ' + t('import_eta', seconds)
+      }
+      $('importDetail').textContent = label + '\n' + summary()
+      if (batch.done) break
+      await new Promise((resolve) => setTimeout(resolve, 16))
     }
-  if (list.id === db.list && !current() && n) load(list.id, list.tracks[0].id, false)
-  save()
-  renderList()
-  notice(t('added_format', n))
+    if (added && db.lists.includes(list)) {
+      if (list.sort && list.sort !== 'sort') sortTracks(list.tracks, list.sort)
+      else {
+        const incoming = list.tracks.filter((track) => fresh.has(track.id))
+        sortTracks(incoming, 'sort_name_asc')
+        list.tracks = list.tracks.filter((track) => !fresh.has(track.id)).concat(incoming)
+      }
+      save()
+      refresh()
+    }
+    notice(t(cancelled ? 'import_cancelled' : 'import_done') + ' · ' + summary())
+  } catch { notice(t('add_failed')) }
+  finally {
+    importing = false
+    $('importPanel').hidden = true
+    cancel.onclick = null
+    renderList()
+    await host.call('closeImport', {}).catch(() => {})
+  }
 }
 /** Reconcile a removed track without disrupting unrelated playback. @returns {void} @throws None. */
 function reconcile() {
@@ -328,18 +397,14 @@ function localView() {
       (key) => {
         if (key === 'sort') return
         l.sort = key
-        l.tracks.sort(
-          (a, b) =>
-            (key.includes('name')
-              ? titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true })
-              : a.date - b.date) * (key.endsWith('desc') ? -1 : 1),
-        )
+        sortTracks(l.tracks, key)
         save()
         renderList()
       },
     )
     const file = button(t('add_file'), () => add(false))
     const folder = button(t('add_folder'), () => add(true))
+    file.disabled = folder.disabled = importing
     file.insertAdjacentHTML('afterbegin', icon('file'))
     folder.insertAdjacentHTML('afterbegin', icon('folder'))
     const sortField = el('div', 'library-field')
@@ -351,31 +416,33 @@ function localView() {
     foot.append(el('span', '', t('tracks_count_format', l.tracks.length)))
   }
   if (!l.tracks.length) $('rows').append(el('p', '', t('empty_playlist')))
-  l.tracks.forEach((track, i) => {
-    const change = () => {
-      if (editing) {
-        selected.has(track.id) ? selected.delete(track.id) : selected.add(track.id)
-        renderList()
-      } else {
-        document.body.classList.remove('panel')
-        load(l.id, track.id, true)
-      }
-    }
-    const r = row(
-      titleOf(track),
-      track.demo ? t('builtin_source') : track.ext || '',
-      change,
-      i,
-      db.list === l.id && db.id === track.id,
-    )
+  l.tracks.forEach((track, i) => appendTrack(l, track, i))
+}
+/** Append one playable row. @param {object} l Playlist. @param {object} track Track. @param {number} i Index. @returns {void} @throws None. */
+function appendTrack(l, track, i) {
+  const change = () => {
     if (editing) {
-      const check = el('input')
-      check.type = 'checkbox'
-      check.checked = selected.has(track.id)
-      check.onchange = change
-      r.append(check)
+      selected.has(track.id) ? selected.delete(track.id) : selected.add(track.id)
+      renderList()
+    } else {
+      document.body.classList.remove('panel')
+      load(l.id, track.id, true)
     }
-  })
+  }
+  const r = row(
+    titleOf(track),
+    track.demo ? t('builtin_source') : track.ext || '',
+    change,
+    i,
+    db.list === l.id && db.id === track.id,
+  )
+  if (editing) {
+    const check = el('input')
+    check.type = 'checkbox'
+    check.checked = selected.has(track.id)
+    check.onchange = change
+    r.append(check)
+  }
 }
 /** Rebuild the library preserving scroll position. @returns {void} @throws None. */
 function renderList() {
