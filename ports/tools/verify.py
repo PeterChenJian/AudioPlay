@@ -1,17 +1,22 @@
-# ports/tools/verify.py v1.9.10 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/verify.py v1.9.11 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-17T09:32:33+08:00
-# desc: 重新计算源码指纹并核对桌面和 Apple 工程中的作品编号与构建清单。
+# updated: 2026-12-17T10:18:13+08:00
+# desc: 支持 Apple 单独验收，核对上架字段、公开网页、两个目标的隐私清单与构建号。
 
 from pathlib import Path
 import hashlib
 import json
 import plistlib
 import struct
+import argparse
 import subprocess
 import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--apple-only', action='store_true')
+apple_only = parser.parse_args().apple_only
 
 root = Path(__file__).resolve().parents[2]
 meta = dict(line[4:].split('=',1) for line in (root/'version.properties').read_text().splitlines() if line.startswith('app.'))
@@ -34,11 +39,13 @@ def check_manifest(file):
     assert all(manifest[key] == value for key,value in meta.items())
 
 def check_web(read, desktop=True):
-    """Verify built-in audio and source assets. read maps names to bytes, desktop selects native glue. Returns None. Raises on any mismatch."""
+    """Verify bundled audio, privacy text and source assets. read maps names to bytes, desktop selects native glue. Returns None. Raises on any mismatch."""
     for path in (work/'web').iterdir():
         assert path.read_bytes() == read(path.name), path.name
     config=json.loads(read('config.js').decode().removeprefix('const CONFIG='))
     assert config['info']==expected and len(config['strings'])==7
+    assert set(config['privacy']) == {'zh','en'}
+    assert all('peter.chen@30tech.net' in body for body in config['privacy'].values())
     if desktop:
         assert json.loads(read('package.json'))['version']==version
         for path in (root/'ports/desktop').iterdir():
@@ -46,7 +53,10 @@ def check_web(read, desktop=True):
         assert read('node_modules/music-metadata/package.json')
         assert read('cover.png').startswith(b'\x89PNG')
 
-for system in ('Windows-x64','macOS-x64','macOS-arm64','iOS-iPadOS-Xcode'):
+systems = ['iOS-iPadOS-Xcode']
+if not apple_only:
+    systems.extend(['Windows-x64','macOS-x64','macOS-arm64'])
+for system in systems:
     file=out/(prefix+'-'+system+'.zip')
     check_manifest(file)
     with zipfile.ZipFile(file) as z:
@@ -79,11 +89,44 @@ for system in ('Windows-x64','macOS-x64','macOS-arm64','iOS-iPadOS-Xcode'):
                 assert plist['CFBundleShortVersionString']==version and plist['CFBundleVersion']==meta['versionCode']
             project=z.read(base+'PPlayer.xcodeproj/project.pbxproj').decode()
             assert project.count('isa = PBXNativeTarget;')==2 and 'Embed App Extensions' in project
+            manifest = z.read(base+'PrivacyInfo.xcprivacy')
+            assert manifest == (root/'ports/ios/PrivacyInfo.xcprivacy').read_bytes()
+            privacy = plistlib.loads(manifest)
+            assert privacy['NSPrivacyTracking'] is False and privacy['NSPrivacyCollectedDataTypes'] == []
+            assert privacy['NSPrivacyAccessedAPITypes'] == [{
+                'NSPrivacyAccessedAPIType': 'NSPrivacyAccessedAPICategoryUserDefaults',
+                'NSPrivacyAccessedAPITypeReasons': ['1C8F.1']}]
+            for target in ('Player','Widget'):
+                key = hashlib.sha256((target+'BuildPrivacyInfo.xcprivacy').encode()).hexdigest()[:24].upper()
+                assert project.count(key) == 2
             ET.fromstring(z.read(base+'PPlayer.xcodeproj/xcshareddata/xcschemes/PPlayer.xcscheme'))
             for source in (root/'ports/ios').glob('*.swift'):
                 assert source.name in project and source.read_bytes()==z.read(base+source.name)
             subprocess.run(['bash','-n'],input=z.read(base+'build-unsigned.sh'),check=True)
     print('PASS',file.name)
+materials = out/(prefix+'-AppStore.zip')
+check_manifest(materials)
+with zipfile.ZipFile(materials) as z:
+    assert z.testzip() is None
+    fields = json.loads(z.read('apple-fields.json'))
+    assert fields['commit'] == expected['commit'] and fields['version'] == version
+    assert fields['build'] == meta['versionCode'] and fields['bundleId'] == meta['applicationId']
+    assert fields['widgetId'] == fields['bundleId']+'.widget' and fields['appGroup'] == 'group.'+fields['bundleId']
+    assert set(fields['localizations']) == {'en-US','zh-Hans'}
+    assert 'No sign-in' in fields['reviewNotes']
+    for entry in fields['localizations'].values():
+        assert 0 < len(entry['keywords'].encode()) <= 100 and len(entry['name']) <= 30
+    for doc in ['privacy','support','store','submission']:
+        assert z.read(doc+'.md').decode() == (root/'docs/apple'/(doc+'.md')).read_text()
+    for page in ('privacy.html','support.html'):
+        text = z.read(page).decode()
+        assert 'peter.chen@30tech.net' in text and 'zh-Hans' in text and '<script' not in text
+    assert 'href="privacy.html"' in z.read('support.html').decode()
+print('PASS',materials.name)
+if apple_only:
+    print('commit',expected['commit'])
+    raise SystemExit(0)
+
 revision=next(line.split('=',1)[1] for line in (root/'version.properties').read_text().splitlines() if line.startswith('deb.revision='))
 deb_version=version+'-'+revision
 file=out/(prefix+'-'+revision+'-Ubuntu-amd64.deb')

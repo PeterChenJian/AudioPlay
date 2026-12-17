@@ -1,10 +1,12 @@
-# ports/tools/ios.py v1.9.8 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/ios.py v1.9.11 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-16T08:33:00+08:00
-# desc: 生成仅含本地播放器与组件的 Apple 工程，移除网络模块引用。
+# updated: 2026-12-17T10:18:13+08:00
+# desc: 导出 Apple 上架字段和可托管网页，嵌入共享隐私清单与图标。
 
 from pathlib import Path
 import hashlib
+import html
+import re
 import json
 import plistlib
 import shutil
@@ -68,13 +70,14 @@ def settings(key,values):
     return obj(key+'Config','XCConfigurationList',buildConfigurations=ids,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 
 refs={}
-for file,kind in [('Player.swift','sourcecode.swift'),('Widget.swift','sourcecode.swift'),('Shared.swift','sourcecode.swift'),('LocalSpectrum.swift','sourcecode.swift'),('web','folder'),('Assets.xcassets','folder.assetcatalog'),('Player.plist','text.plist.xml'),('Widget.plist','text.plist.xml'),('Player.entitlements','text.plist.entitlements')]:
+for file,kind in [('PrivacyInfo.xcprivacy','text.xml'),('Player.swift','sourcecode.swift'),('Widget.swift','sourcecode.swift'),('Shared.swift','sourcecode.swift'),('LocalSpectrum.swift','sourcecode.swift'),('web','folder'),('Assets.xcassets','folder.assetcatalog'),('Player.plist','text.plist.xml'),('Widget.plist','text.plist.xml'),('Player.entitlements','text.plist.entitlements')]:
     refs[file]=obj(file,'PBXFileReference',path=file,lastKnownFileType=kind,sourceTree='<group>')
 products=[]
 targets=[]
 for target,suffix,kind,sources,resources in [
     ('Widget','.appex','app-extension',['Widget.swift','Shared.swift'],['Assets.xcassets']),
     ('Player','.app','application',['Player.swift','LocalSpectrum.swift','Shared.swift'],['web','Assets.xcassets'])]:
+    resources.append("PrivacyInfo.xcprivacy")
     app=target=='Player'
     product=name if app else name+'Widget'
     ref=obj(product+suffix,'PBXFileReference',explicitFileType='wrapper.application' if app else 'wrapper.app-extension',includeInIndex=0,path=product+suffix,sourceTree='BUILT_PRODUCTS_DIR')
@@ -139,6 +142,10 @@ for sdk in iphonesimulator iphoneos; do
     xcodebuild -project {name}.xcodeproj -scheme {name} -configuration Release -sdk "$sdk" -derivedDataPath "build/$sdk" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
     dir="build/$sdk/Build/Products/Release-$sdk"
     test -d "$dir/{name}.app/PlugIns/{name}Widget.appex"
+    for bundle in "$dir/{name}.app" "$dir/{name}.app/PlugIns/{name}Widget.appex"; do
+        plutil -lint "$bundle/PrivacyInfo.xcprivacy"
+        test "$(plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$bundle/PrivacyInfo.xcprivacy")" = "1C8F.1"
+    done
     cp build-info.json "$dir/build-info.json"
     xcodebuild -version >"$dir/xcode-version.txt"
 done
@@ -153,3 +160,57 @@ sha=hashlib.sha256(archive.read_bytes()).hexdigest()
 Path(str(archive)+'.build-info.json').write_text(json.dumps(dict(info,asset=archive.name,artifact='xcode-project',compiled=False,sha256=sha),indent=2,ensure_ascii=False))
 Path(str(archive)+'.sha256').write_text(sha+'  '+archive.name+'\n')
 print(archive,sha)
+
+# Keep store copy, reviewer notes and deployable pages outside the runtime bundle.
+documents = root/'docs/apple'
+store = (documents/'store.md').read_text()
+guide = (documents/'submission.md').read_text()
+fields = dict(version=version,build=code,commit=info['commit'],copyright=info['copyright'],
+              bundleId=bundle,widgetId=bundle+'.widget',appGroup='group.'+bundle,
+              reviewNotes=guide.split('## App Review Notes\n\n')[1].split('\n## ')[0].strip(),
+              localizations={})
+keys = ['name','subtitle','keywords','promotionalText','description','whatsNew','betaDescription','whatToTest']
+for lang,section in zip(['zh-Hans','en-US'],store.split('\n## ')[1:],strict=True):
+    values = [block.split('\n',1)[1].strip() for block in section.split('\n### ')[1:]]
+    entry = dict(zip(keys,values,strict=True))
+    for key,limit in zip(keys,[30,30,100,170,4000,4000,4000,4000],strict=True):
+        value = entry[key]
+        if not value or len(value.encode('utf-8') if key=='keywords' else value) > limit:
+            raise ValueError(f'Invalid {lang} {key}')
+    fields['localizations'][lang] = entry
+materials = out/f'{name}-{version}-AppStore.zip'
+with zipfile.ZipFile(materials,'w',zipfile.ZIP_DEFLATED) as z:
+    z.write(work/'ios-icon.png','AppIcon-1024.png')
+    z.writestr('apple-fields.json',json.dumps(fields,indent=2,ensure_ascii=False))
+    for doc in ['submission','store','privacy','support']:
+        page = (documents/(doc+'.md')).read_text()
+        z.writestr(doc+'.md',page)
+        if doc not in ('privacy','support'):
+            continue
+        title = 'PPlayer · '+('Privacy Policy · 隐私政策' if doc=='privacy' else 'Support · 技术支持')
+        blocks = ['<!doctype html><html lang="en"><meta charset="utf-8">',
+                  '<meta name="viewport" content="width=device-width,initial-scale=1">',
+                  '<title>'+title+'</title><style>body{font:17px/1.7 system-ui;max-width:46rem;margin:auto;padding:2rem 6%;color:#192839}a{color:#006659}h1,h2,h3{line-height:1.3;margin-top:1.6em}li{margin:.7em 0}h1{margin-top:.5em}</style><body><main>']
+        language = 'en'
+        listing = False
+        for line in page.split('-->',1)[1].splitlines():
+            if not line.strip():
+                continue
+            if line == '## 简体中文':
+                language = 'zh-Hans'
+            bullet = line.startswith('- ')
+            if listing != bullet:
+                blocks.append('<ul>' if bullet else '</ul>')
+                listing = bullet
+            tag = 'li' if bullet else 'h'+str(len(line.split()[0])) if line.startswith('#') else 'p'
+            text = html.escape(line.removeprefix('- ').lstrip('# '))
+            text = re.sub(r'\*\*(.+?)\*\*',r'<strong>\1</strong>',text)
+            text = re.sub(r'\[([^\]]+)\]\((mailto:[^)]*|privacy\.md)\)',r'<a href="\2">\1</a>',text).replace('privacy.md','privacy.html')
+            blocks.append(f'<{tag} lang="{language}">{text}</{tag}>')
+        if listing:
+            blocks.append('</ul>')
+        z.writestr(doc+'.html','\n'.join(blocks+['</main></body></html>']))
+digest = hashlib.sha256(materials.read_bytes()).hexdigest()
+Path(str(materials)+'.build-info.json').write_text(json.dumps(dict(info,asset=materials.name,artifact='app-store-materials',sha256=digest),indent=2,ensure_ascii=False))
+Path(str(materials)+'.sha256').write_text(digest+'  '+materials.name+'\n')
+print(materials,digest)

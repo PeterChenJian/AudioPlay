@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.10 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.11 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-17T09:28:39+08:00
-// desc: 验证关于页的作品编号与指纹对应构建清单。
+// updated: 2026-12-17T10:18:32+08:00
+// desc: 验证手机可读到政策末尾、切换语言返回顶部及正常关闭。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict')
 /** Wait for the renderer. @param {number} n Milliseconds. @returns {Promise<void>} Timer. @throws None. */
 const delay = (n) => new Promise((r) => setTimeout(r, n))
 /**
- * Exercise work identity, playback, tablet columns and both phone orientations in an isolated profile.
+ * Exercise the privacy reader, work identity, playback, tablet columns and both phone orientations in an isolated profile.
  * @param {Electron.BrowserWindow} win Test window.
  * @param {Function} mini Mini window accessor.
  * @param {Electron.App} app Test runtime.
@@ -170,7 +170,21 @@ module.exports = async function smoke(win, mini, app, native) {
     win.setMinimumSize(300, 300)
     win.setSize(390, 844)
     await delay(350)
-    await run("usePhoneLayout();translate()")
+    await run("usePhoneLayout();translate();window.pplayerDevice='phone';$('about').click()")
+    await wait("$('modal').open && !!$('privacyPolicy')")
+    await snap('privacy-entry')
+    await run("$('privacyPolicy').click()")
+    await wait("$('content').textContent.includes('peter.chen@30tech.net')")
+    await snap('privacy')
+    await run("$('content').scrollTop = $('content').scrollHeight")
+    await wait("$('content').scrollTop > 0 && $('content').lastElementChild.getBoundingClientRect().bottom <= $('content').getBoundingClientRect().bottom + 1")
+    await snap('privacy-end')
+    const firstPolicy = await run("$('content').textContent")
+    await run("$('privacyPolicy').click()")
+    assert.notEqual(await run("$('content').textContent"), firstPolicy)
+    assert.equal(await run("$('content').scrollTop"), 0)
+    await run("delete window.pplayerDevice;document.querySelector('footer .accent').click()")
+    await wait("!$('modal').open")
     await snap('handset')
     await run("$('queue').click()")
     await wait("!!document.querySelector('.playlist-card')")

@@ -1,7 +1,7 @@
-// ports/tools/prepare.mjs v1.9.10 | author: Peter | copyright (c) 2026 Peter
+// ports/tools/prepare.mjs v1.9.11 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-17T09:28:39+08:00
-// desc: 构建共享界面时注入作品编号和完整源码指纹，另存逐文件记录。
+// updated: 2026-12-17T10:11:53+08:00
+// desc: 从同一份公开文档提取中英文离线隐私政策，避免应用与网站文案分歧。
 
 import { fingerprint } from '../../tools/fingerprint.mjs'
 import fs from 'node:fs'
@@ -64,6 +64,9 @@ for (const [locale, dir] of Object.entries({
     ]),
   )
 }
+const sections = read('docs/apple/privacy.md').replaceAll('\r\n', '\n').split(/^## (?:English|简体中文)$/m)
+if (sections.length !== 3 || sections.slice(1).some((s) => !s.trim())) throw Error('Missing privacy policy')
+const privacy = { en: sections[1].trim(), zh: sections[2].trim() }
 fs.rmSync(web, { recursive: true, force: true })
 fs.cpSync('ports/app', web, { recursive: true })
 fs.copyFileSync('ports/icon.png', join(web, 'icon.png'))
@@ -71,7 +74,7 @@ for (const n of ['one', 'two', 'three'])
   fs.copyFileSync('app/src/main/res/raw/track_' + n + '.wav', join(web, 'track_' + n + '.wav'))
 fs.writeFileSync(
   join(web, 'config.js'),
-  'const CONFIG=' + JSON.stringify({ info: manifest, strings }) + '\n',
+  'const CONFIG=' + JSON.stringify({ info: manifest, strings, privacy }) + '\n',
 )
 fs.writeFileSync(join(work, 'build-info.json'), JSON.stringify(manifest, null, 2))
 const bundle = join(work, 'desktop')

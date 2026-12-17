@@ -1,7 +1,7 @@
-// ports/app/player.js v1.9.10 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.11 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-17T09:28:39+08:00
-// desc: 在桌面、iPhone 和 iPad 的关于页显示统一的作品编号和源码指纹。
+// updated: 2026-12-17T10:11:53+08:00
+// desc: 在 Apple 关于页展示可离线阅读、切换语言的隐私政策。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
@@ -394,7 +394,34 @@ function usePhoneLayout() {
   document.querySelector('.deck').append(base)
 }
 
-/** Bind the device layout, offline work identity and playback controls. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
+/** Attach an offline policy reader to the Apple About dialog.
+ * @returns {void} @throws None.
+ */
+function attachPrivacyPolicy() {
+  const modal = $('modal'), title = modal.querySelector('h2'), content = $('content')
+  const footer = modal.querySelector('footer')
+  const labels = { en: 'Privacy Policy', zh: '隐私政策', 'zh-Hant': '隱私權政策',
+    es: 'Privacidad', fr: 'Confidentialité', ko: '개인정보 처리방침', ja: 'プライバシー' }
+  let language = locale().startsWith('zh') ? 'zh' : 'en'
+  const policy = button(labels[locale()] || labels.en, () => {
+    title.textContent = labels[language]
+    content.replaceChildren()
+    for (const block of CONFIG.privacy[language].split(/\n\n+/)) {
+      const heading = block.startsWith('### ')
+      const node = el(heading ? 'h3' : 'p', '', heading ? block.slice(4) : block)
+      node.lang = language === 'zh' ? 'zh-Hans' : 'en'
+      content.append(node)
+    }
+    content.scrollTop = 0
+    language = language === 'zh' ? 'en' : 'zh'
+    policy.textContent = policy.title = language === 'zh' ? '简体中文' : 'English'
+    policy.setAttribute('aria-label', policy.title)
+  })
+  policy.id = 'privacyPolicy'
+  footer.prepend(policy)
+}
+
+/** Bind the device layout, privacy reader, work identity and playback controls. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
 async function boot() {
   if (window.pplayerDevice === 'phone') usePhoneLayout()
   host.listen(nativeEvent)
@@ -448,7 +475,8 @@ async function boot() {
     translate()
   }
   $('mini').onclick = () => host.call('widget', { hint: widgetTips[locale()] || widgetTips.en })
-  $('about').onclick = () =>
+  $('about').onclick = () => {
+    if ($('modal').open) return
     ask(
       t('about_title'),
       [
@@ -467,6 +495,8 @@ async function boot() {
       ].join('\n'),
       'info',
     )
+    if (window.pplayerDevice) attachPrivacyPolicy()
+  }
   const view = (value) => {
     db.eq = value
     save()

@@ -1,7 +1,7 @@
-<!-- ports/README.md v1.9.9 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/README.md v1.9.11 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-17T09:14:41+08:00
-     desc: 记录跨平台分批导入和取消后的列表行为。 -->
+     updated: 2026-12-17T10:18:13+08:00
+     desc: 记录上架资料导出和单独验收 Apple 工程的命令。 -->
 # PPlayer 桌面及 Apple 客户端
 
 桌面版通过 Electron 提供本地窗口与系统选取器。iPhone 和 iPad 使用 UIKit、WKWebView、AVPlayer 及 WidgetKit。构建脚本从项目根目录的 `version.properties` 读取版本和作者，并从 Android 资源生成七种语言、使用条款、封面及示例音频。程序启动无需连接开发服务器。
@@ -61,6 +61,10 @@ PPLAYER_TEST_DIR="$(mktemp -d)" mise exec -- ports/node_modules/.bin/electron bu
 测试覆盖内置与导入音频、重复导入、频谱、暂停回落、迷你窗口、跳转、断点、七种语言、旧版状态恢复及拒绝网络地址。测试后打包请重新运行 `mise run ports-build`，打包器会拒绝携带测试入口的目录。
 
 ### iPhone 和 iPad
+
+[提交核对表](../docs/apple/submission.md) · [商店文案](../docs/apple/store.md) · [隐私政策](../docs/apple/privacy.md) · [技术支持](../docs/apple/support.md)
+
+运行 mise run ports-apple 后，用 mise exec python@3.12.16 -- python ports/tools/verify.py --apple-only 单独检查 Apple 工程及上架资料。版本目录中的 AppStore.zip 提供结构化字段、文案、审核说明以及可托管的 privacy.html 和 support.html。两个 HTML 文件应放在同一路径下，发布前用未登录的浏览器核对链接。主程序和组件分别打包 PrivacyInfo.xcprivacy，构建脚本会核对两份用途代码。开发者账号和签名材料由 Mac 的 Xcode 和钥匙串管理。
 
 支持 iOS 17 和 iPadOS 17 起。可单独执行 `mise run ports-apple` 生成工程压缩包。解压后在有 Xcode 和对应 SDK 的 Mac 上进入 `PPlayer-Apple`，执行 `./build-unsigned.sh`。两个构建目标的产物分别位于 `build/iphonesimulator/Build/Products/Release-iphonesimulator/` 和 `build/iphoneos/Build/Products/Release-iphoneos/`。前者用于模拟器，后者仍需开发者签名才能在设备上安装。也可在 Xcode 中打开 PPlayer.xcodeproj，选择 PPlayer 方案及模拟器机型。
 
