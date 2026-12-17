@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/build-manual.sh v1.8.0 | author: Peter | copyright (c) 2026 Peter
+# scripts/build-manual.sh v1.9.10 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-15T16:10:04+08:00
-# desc: 从版本源生成清单、包目录、绑定类及构建记录，统一 PPlayer 身份。
+# updated: 2026-12-17T09:29:57+08:00
+# desc: 生成逐文件源码指纹，将作品编号和完整摘要写入 APK 及两份清单。
 # 不依赖 Gradle daemon 的离线构建路径：aapt2 + kotlinc(embeddable) + d8 + apksigner。
 # 用途：受限环境（禁止本地套接字，Gradle daemon 起不来）时仍能产出可安装 APK。
 set -euo pipefail
@@ -52,6 +52,11 @@ info "0/7 版本 $APP_NAME v$APP_VERSION (code $APP_VERSION_CODE) · $BUILD_TIME
 rm -rf "$WORK"
 mkdir -p "$OUT" "$WORK"/{compiled,aars,classes,dex}
 
+WORK_ID="$(meta_get app.workId)"
+node "$PROJECT_DIR/tools/fingerprint.mjs" > "$OUT/source-fingerprint.json"
+SOURCE_SHA256="$(node -p 'require(process.argv[1]).sourceSha256' "$OUT/source-fingerprint.json")"
+[[ "$SOURCE_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 1
+
 info "1/7 收集依赖（零 AndroidX 模式：仅 android.jar）"
 # 本项目刻意不依赖 AndroidX/Material：SDK build-tools 34 内嵌 R8 在 dex appcompat 1.7.0
 # 时会抛 NPE。离线链路只依赖 android.jar + kotlin-stdlib（后者可正常 dex）。
@@ -100,6 +105,8 @@ public final class BuildConfig {
     public static final String APPLICATION_ID = "$APP_ID";
     public static final String VERSION_NAME = "$APP_VERSION";
     public static final int VERSION_CODE = $APP_VERSION_CODE;
+    public static final String WORK_ID = "$WORK_ID";
+    public static final String SOURCE_SHA256 = "$SOURCE_SHA256";
     public static final String APP_AUTHOR = "$APP_AUTHOR";
     public static final String APP_COPYRIGHT = "$APP_COPYRIGHT";
     public static final String APP_DESCRIPTION = "$APP_DESCRIPTION";
@@ -221,6 +228,8 @@ applicationId=$APP_ID
 buildType=$BUILD_TYPE
 version=$APP_VERSION
 versionCode=$APP_VERSION_CODE
+workId=$WORK_ID
+sourceSha256=$SOURCE_SHA256
 author=$APP_AUTHOR
 copyright=$APP_COPYRIGHT
 description=$APP_DESCRIPTION
@@ -239,6 +248,8 @@ cat > "$OUT/${APP_NAME}-${BUILD_TYPE}-${APP_VERSION}-build-info.json" <<JSON
   "buildType": "$BUILD_TYPE",
   "version": "$APP_VERSION",
   "versionCode": $APP_VERSION_CODE,
+  "workId": "$WORK_ID",
+  "sourceSha256": "$SOURCE_SHA256",
   "author": "$APP_AUTHOR",
   "copyright": "$APP_COPYRIGHT",
   "description": "$APP_DESCRIPTION",

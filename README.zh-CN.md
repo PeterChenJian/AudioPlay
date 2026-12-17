@@ -1,7 +1,7 @@
-<!-- README.zh-CN.md v1.9.9 | author: Peter | copyright (c) 2026 Peter
+<!-- README.zh-CN.md v1.9.10 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-13T14:30+08:00
-     updated: 2026-12-17T09:14:41+08:00
-     desc: 说明大目录导入进度、取消与按列表去重。 -->
+     updated: 2026-12-17T09:32:33+08:00
+     desc: 说明作品编号、源码指纹、离线比对和证据保留方式。 -->
 
 # PPlayer · 纯听
 
@@ -70,6 +70,19 @@ PPlayer 公开源码，个人聆听永久免费。根据 [PPlayer 非商业使�
 **未经权利人事先书面授权，禁止商业使用。** 限制适用于原版、修改版及其中的代码或资源，包括转售、广告变现、收费服务、营利性业务运营和商业产品集成。商业授权请联系 [peter.chen@30tech.net](mailto:peter.chen@30tech.net)。
 
 第三方依赖、音频和封面适用各自的许可及授权条件。
+
+## 核对作品编号与源码指纹
+
+点击版本号进入「关于」。作品编号跨版本保持一致，源码指纹显示 SHA-256 前 16 位。两者均与用户、设备、播放记录无关。
+
+在对应版本的可信源码目录中执行以下命令。比对对象须为有权检查的源码文件或目录。
+
+    mise exec -- node tools/fingerprint.mjs
+    mise exec -- node tools/compare-source.mjs /path/to/candidate > comparison.json
+
+第一条命令复算构建目录中的 source-fingerprint.json。范围包括 app/src、ports/app、ports/desktop、ports/ios 下的运行源码和 XML，以及 LICENSE 和 version.properties。统一换行符后逐文件计算摘要，再对按路径排序的摘要表计算总指纹。二进制素材和依赖不在范围内。核验安装包请另行比对发布的 SHA-256 和 Android 签名证书。
+
+第二条命令离线读取 Kotlin、Swift 和 JavaScript。exact 为 true 表示统一换行后文件一致。其他结果表示至少有 12 个不同的、可相互重叠的 40 词元片段在简化标识符和字符串后相同。按 originalLine 和 candidateLine 查看对应位置。常见代码可能误匹配，大幅改写也可能漏检。作品编号和摘要可被复制，发现疑似违规商用时请保留原始下载文件、网址、日期、销售或广告记录及对应版本许可，结合实际内容判断。
 
 ## 版权、法律责任与争议处理
 

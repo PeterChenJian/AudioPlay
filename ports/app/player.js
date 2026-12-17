@@ -1,7 +1,7 @@
-// ports/app/player.js v1.9.8 | author: Peter | copyright (c) 2026 Peter
+// ports/app/player.js v1.9.10 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-16T08:35:46+08:00
-// desc: 按本地记录恢复播放并移除旧来源标签的点击事件。
+// updated: 2026-12-17T09:28:39+08:00
+// desc: 在桌面、iPhone 和 iPad 的关于页显示统一的作品编号和源码指纹。
 
 const audio = $('audio'),
   repeatKeys = ['repeat_off', 'repeat_all', 'repeat_one', 'repeat_shuffle']
@@ -394,7 +394,7 @@ function usePhoneLayout() {
   document.querySelector('.deck').append(base)
 }
 
-/** Select the device layout before restoring playback and binding navigation. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
+/** Bind the device layout, offline work identity and playback controls. @returns {Promise<void>} Ready. @throws Error if native host is unavailable. */
 async function boot() {
   if (window.pplayerDevice === 'phone') usePhoneLayout()
   host.listen(nativeEvent)
@@ -461,6 +461,9 @@ async function boot() {
         t('about_updated', info.updated.slice(0, 10)),
         t('about_copyright', info.copyright),
         t('about_email'),
+        '',
+        t('about_work_id') + ' · ' + info.workId,
+        t('about_source_hash') + ' · ' + info.sourceSha256.slice(0, 16),
       ].join('\n'),
       'info',
     )

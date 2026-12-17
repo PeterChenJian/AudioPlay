@@ -1,7 +1,7 @@
-// app/build.gradle.kts v1.8.0 | author: Peter | copyright (c) 2026 Peter
+// app/build.gradle.kts v1.9.10 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T14:30+08:00
-// updated: 2026-12-15T16:10:04+08:00
-// desc: 从版本源读取独立应用标识，并使用 PPlayer 生产密钥别名。
+// updated: 2026-12-17T09:29:57+08:00
+// desc: Gradle 构建与离线构建共用同一作品编号和源码指纹算法。
 
 import java.util.Properties
 
@@ -22,6 +22,12 @@ val appMeta = Properties().apply {
  */
 fun meta(key: String): String = appMeta.getProperty(key) ?: error("Missing version property: $key")
 
+val sourceDigest = providers.exec {
+    workingDir(rootProject.projectDir)
+    commandLine("mise", "exec", "--", "node", "tools/fingerprint.mjs", "--digest")
+}.standardOutput.asText.get().trim()
+require(sourceDigest.matches(Regex("[a-f0-9]{64}")))
+
 android {
     namespace = meta("app.applicationId")
     compileSdk = 34
@@ -32,6 +38,8 @@ android {
         targetSdk = 34
         versionCode = meta("app.versionCode").toInt()
         versionName = meta("app.version")
+        buildConfigField("String", "WORK_ID", "\"${meta("app.workId")}\"")
+        buildConfigField("String", "SOURCE_SHA256", "\"$sourceDigest\"")
         buildConfigField("String", "APP_AUTHOR", "\"${meta("app.author")}\"")
         buildConfigField("String", "APP_COPYRIGHT", "\"${meta("app.copyright")}\"")
         buildConfigField("String", "APP_DESCRIPTION", "\"${meta("app.description")}\"")

@@ -1,7 +1,7 @@
-<!-- README.md v1.9.9 | author: Peter | copyright (c) 2026 Peter
+<!-- README.md v1.9.10 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-16T09:30:13+08:00
-     updated: 2026-12-17T09:14:41+08:00
-     desc: Document incremental folder import and cancellation. -->
+     updated: 2026-12-17T09:32:33+08:00
+     desc: Explain how to check the work ID and compare source files offline. -->
 
 # PPlayer · 纯听
 
@@ -75,6 +75,19 @@ PPlayer’s source code is public. Personal listening is free forever. The [PPla
 **Commercial use requires prior written permission from the rights holder.** This applies to the original and modified versions, including their code and assets. It covers resale, advertising revenue, paid services, for-profit business operations and integration into commercial products. For commercial licensing, contact [peter.chen@30tech.net](mailto:peter.chen@30tech.net).
 
 Third-party dependencies, audio and artwork remain subject to their own licenses and permissions.
+
+## Verify the work and source fingerprint
+
+Select the version to open **About**. The work ID stays with the project. The next line shows the first 16 hex characters of the source SHA-256. No account, device or listening data is involved.
+
+Run these commands from a trusted checkout of the relevant version. Use only candidate files you may lawfully inspect.
+
+    mise exec -- node tools/fingerprint.mjs
+    mise exec -- node tools/compare-source.mjs /path/to/candidate > comparison.json
+
+The first command reproduces source-fingerprint.json beside the builds. It hashes LF-normalized runtime source and XML under app/src, ports/app, ports/desktop and ports/ios, plus LICENSE and version.properties. It excludes binary assets and dependencies. Verify downloaded installers separately against their published SHA-256 and, for Android, the signing certificate.
+
+The second command reads Kotlin, Swift and JavaScript locally. It reports exact matches after line-ending normalization and possible matches with at least 12 distinct overlapping 40-token windows. Inspect both files at the reported lines. Common patterns may match and extensive changes may go undetected. The ID and hashes can be copied. Preserve the original download, URL, date, sales evidence and relevant license before drawing conclusions about unauthorized use.
 
 ## Copyright and legal responsibility
 

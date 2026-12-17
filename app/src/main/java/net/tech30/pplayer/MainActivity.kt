@@ -1,7 +1,7 @@
-// MainActivity.kt v1.9.9 | author: Peter | copyright (c) 2026 Peter
+// MainActivity.kt v1.9.10 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-13T15:00+08:00
-// updated: 2026-12-17T09:10:25+08:00
-// desc: 展示渐进导入进度与取消操作，新增时保持播放队列位置。
+// updated: 2026-12-17T09:28:39+08:00
+// desc: 关于页展示稳定作品编号与当前源码摘要前缀，便于离线核对。
 
 package net.tech30.pplayer
 
@@ -375,7 +375,7 @@ class MainActivity : Activity() {
     private fun appVersion(): String = BuildConfig.VERSION_NAME
 
     /**
-     * 展示 PPlayer 全称和应用信息，支持的桌面可快捷添加组件。
+     * 展示版本、作品编号和源码指纹，支持的桌面可快捷添加组件。
      * @return Unit，无参数，无额外异常。
      */
     private fun showAboutDialog() {
@@ -389,6 +389,9 @@ class MainActivity : Activity() {
             getString(R.string.about_updated, BuildConfig.APP_UPDATED.substringBefore('T')),
             getString(R.string.about_copyright, BuildConfig.APP_COPYRIGHT),
             getString(R.string.about_email),
+            "",
+            getString(R.string.about_work_id) + " · " + BuildConfig.WORK_ID,
+            getString(R.string.about_source_hash) + " · " + BuildConfig.SOURCE_SHA256.take(16),
         ).joinToString("\n")
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.about_title) + " · " + getString(R.string.app_name))

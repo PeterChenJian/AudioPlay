@@ -1,7 +1,7 @@
-# ports/tools/verify.py v1.9.0 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/verify.py v1.9.10 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-15T20:11:24+08:00
-# desc: 按普通用户的访问权限验证安装路径、菜单文件与播放器。
+# updated: 2026-12-17T09:32:33+08:00
+# desc: 重新计算源码指纹并核对桌面和 Apple 工程中的作品编号与构建清单。
 
 from pathlib import Path
 import hashlib
@@ -20,14 +20,17 @@ prefix = f"{meta['name']}-{version}"
 out = root / 'build' / prefix
 work = root / 'build/ports-work'
 expected = json.loads((work/'build-info.json').read_text())
+record = json.loads(subprocess.check_output(['node', str(root/'tools/fingerprint.mjs')]))
+assert record == json.loads((out/'source-fingerprint.json').read_text())
+assert expected['sourceSha256'] == record['sourceSha256'] and expected['workId'] == record['workId']
 
 def check_manifest(file):
-    """Check a release file against the build record. file is a Path. Returns None. Raises for missing or inconsistent metadata."""
+    """Check file integrity and source identity against the build record. file is a Path. Returns None. Raises for missing or inconsistent metadata."""
     manifest = json.loads(Path(str(file)+'.build-info.json').read_text())
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
     assert manifest['asset'] == file.name and manifest['sha256'] == digest
     assert Path(str(file)+'.sha256').read_text().strip() == digest+'  '+file.name
-    assert all(manifest[key] == expected[key] for key in ('commit','built','tools'))
+    assert all(manifest[key] == expected[key] for key in ('commit','built','tools','sourceSha256'))
     assert all(manifest[key] == value for key,value in meta.items())
 
 def check_web(read, desktop=True):

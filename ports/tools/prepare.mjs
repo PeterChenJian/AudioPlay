@@ -1,8 +1,9 @@
-// ports/tools/prepare.mjs v1.9.0 | author: Peter | copyright (c) 2026 Peter
+// ports/tools/prepare.mjs v1.9.10 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T19:20:51+08:00
-// desc: 从 Android 资源和项目版本源生成桌面、iOS 和 iPadOS 的共享资源。
+// updated: 2026-12-17T09:28:39+08:00
+// desc: 构建共享界面时注入作品编号和完整源码指纹，另存逐文件记录。
 
+import { fingerprint } from '../../tools/fingerprint.mjs'
 import fs from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +31,10 @@ const commit =
     ? read('.git/' + head.slice(5)).trim()
     : head.match(/^[a-f0-9]{40}$/)?.[0] || process.env.PPLAYER_COMMIT || 'local'
 const electronVersion = JSON.parse(read('ports/package.json')).devDependencies.electron
+const record = fingerprint()
+fs.writeFileSync(join(out, 'source-fingerprint.json'), JSON.stringify(record, null, 2) + '\n')
 const manifest = {
+  sourceSha256: record.sourceSha256,
   ...info,
   commit,
   built: new Date().toISOString(),

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/verify-apk.sh v1.9.8 | author: Peter | copyright (c) 2026 Peter
+# scripts/verify-apk.sh v1.9.10 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-16T08:33:00+08:00
-# desc: 验证正式包缺少联网权限与在线模块，同时保留播放组件校验。
+# updated: 2026-12-17T09:29:57+08:00
+# desc: 重算当前源码指纹并核对 APK、构建清单和逐文件记录。
 # 产物验收：签名 / 清单 / dex 完整性 / 资源引用闭合。全部只读，不改动任何文件。
 set -uo pipefail
 
@@ -115,6 +115,22 @@ else
     *) bad "文件名未标注 debug/release: $fname" ;;
   esac
   grep -q "^certSha256=." "$BUILDINFO" && ok "BUILD_INFO 含签名指纹" || bad "BUILD_INFO 缺签名指纹"
+  expected="$(node "$REPO_ROOT/tools/fingerprint.mjs" --digest)"
+  work_id="$(sed -n 's/^app\.workId=//p' "$META")"
+  if [[ "$expected" =~ ^[a-f0-9]{64}$ && -n "$work_id" ]] &&
+     grep -aFq "$expected" /tmp/verify-dex/classes.dex &&
+     grep -aFq "$work_id" /tmp/verify-dex/classes.dex &&
+     grep -Fxq "sourceSha256=$expected" "$BUILDINFO" &&
+     grep -Fxq "workId=$work_id" "$BUILDINFO" &&
+     node "$REPO_ROOT/tools/fingerprint.mjs" | cmp - "$(dirname "$APK")/source-fingerprint.json" &&
+     node -e 'const [p, digest, id] = process.argv.slice(1)
+       const m = JSON.parse(require("node:fs").readFileSync(p))
+       if (m.sourceSha256 !== digest || m.workId !== id) process.exit(1)' \
+       "${APK%.apk}-build-info.json" "$expected" "$work_id"; then
+    ok "作品编号与源码指纹一致"
+  else
+    bad "作品编号、源码指纹或构建记录不一致"
+  fi
   for k in author copyright built sha256; do
     grep -q "^$k=." "$BUILDINFO" && ok "BUILD_INFO 含 $k" || bad "BUILD_INFO 缺 $k"
   done

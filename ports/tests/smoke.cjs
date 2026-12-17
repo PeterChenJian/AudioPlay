@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.9 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.10 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-17T09:13:07+08:00
-// desc: 验证大目录渐进导入、播放、取消、深层同名文件和重复导入。
+// updated: 2026-12-17T09:28:39+08:00
+// desc: 验证关于页的作品编号与指纹对应构建清单。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict')
 /** Wait for the renderer. @param {number} n Milliseconds. @returns {Promise<void>} Timer. @throws None. */
 const delay = (n) => new Promise((r) => setTimeout(r, n))
 /**
- * Exercise playback, tablet columns and both phone orientations in an isolated profile.
+ * Exercise work identity, playback, tablet columns and both phone orientations in an isolated profile.
  * @param {Electron.BrowserWindow} win Test window.
  * @param {Function} mini Mini window accessor.
  * @param {Electron.App} app Test runtime.
@@ -125,6 +125,7 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("command('toggle');command('queue')")
     await run("$('about').click()")
     await wait("$('modal').open && $('content').textContent.includes(CONFIG.info.description)")
+    assert.equal(await run("$('content').textContent.includes(CONFIG.info.workId) && $('content').textContent.includes(CONFIG.info.sourceSha256.slice(0,16))"), true)
     await snap('about')
     await run("document.querySelector('footer button').click()")
     await wait("!$('modal').open")
