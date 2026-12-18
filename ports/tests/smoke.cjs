@@ -1,7 +1,7 @@
-// ports/tests/smoke.cjs v1.9.11 | author: Peter | copyright (c) 2026 Peter
+// ports/tests/smoke.cjs v1.9.12 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-17T10:18:32+08:00
-// desc: 验证手机可读到政策末尾、切换语言返回顶部及正常关闭。
+// updated: 2026-12-18T15:14:36+08:00
+// desc: 增加 iPhone X 逻辑分辨率与安全区的播放按钮可用性检查。
 
 const fs = require('node:fs/promises')
 const path = require('node:path')
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict')
 /** Wait for the renderer. @param {number} n Milliseconds. @returns {Promise<void>} Timer. @throws None. */
 const delay = (n) => new Promise((r) => setTimeout(r, n))
 /**
- * Exercise the privacy reader, work identity, playback, tablet columns and both phone orientations in an isolated profile.
+ * Exercise iPhone X safe areas, the privacy reader, work identity, playback, tablet columns and both phone orientations in an isolated profile.
  * @param {Electron.BrowserWindow} win Test window.
  * @param {Function} mini Mini window accessor.
  * @param {Electron.App} app Test runtime.
@@ -186,6 +186,14 @@ module.exports = async function smoke(win, mini, app, native) {
     await run("delete window.pplayerDevice;document.querySelector('footer .accent').click()")
     await wait("!$('modal').open")
     await snap('handset')
+    win.setSize(375, 812)
+    await run("document.body.style.padding = '44px 0 34px'")
+    await delay(350)
+    await wait("innerWidth===375 && innerHeight===812 && ['toggle','queue','about','rewind','forward'].every(id=>{const r=$(id).getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=375 && r.top>=44 && r.bottom<=778})")
+    await snap('iphone-x-preview')
+    await run("document.body.style.removeProperty('padding')")
+    win.setSize(390, 844)
+    await delay(350)
     await run("$('queue').click()")
     await wait("!!document.querySelector('.playlist-card')")
     await snap('handset-list')

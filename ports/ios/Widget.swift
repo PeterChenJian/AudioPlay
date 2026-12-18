@@ -1,7 +1,7 @@
-// ports/ios/Widget.swift v1.9.5 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Widget.swift v1.9.12 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-15T22:52:14+08:00
-// desc: 在系统静态快照中以沙漏表示加载，保留中央按钮的取消链接。
+// updated: 2026-12-18T15:14:36+08:00
+// desc: 为 iOS 16 提供普通背景，较新系统继续使用 WidgetKit 容器背景。
 
 import SwiftUI
 import WidgetKit
@@ -50,7 +50,22 @@ struct Provider: TimelineProvider {
 struct MiniPlayer: View {
     let entry: Snapshot
     private let actions = ["previous","rewind","toggle","forward","next"]
-    var body: some View {
+    /// Choose a background supported by the installed WidgetKit version.
+    /// - Returns: The medium player widget. Does not throw.
+    @ViewBuilder var body: some View {
+        let backgroundColor = Color(red: 0.06, green: 0.08, blue: 0.1)
+        if #available(iOSApplicationExtension 17.0, *) {
+            controls.containerBackground(for: .widget) { backgroundColor }
+        } else {
+            controls.padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(backgroundColor)
+        }
+    }
+
+    /// Render the cover, title and playback links on both system versions.
+    /// - Returns: The shared controls. Does not throw.
+    private var controls: some View {
         let icons = ["backward.end.fill","gobackward.5",entry.loading ? "hourglass.circle" : (entry.playing ? "pause.circle" : "play.circle"),"goforward.5","forward.end.fill"]
         HStack(spacing: 6) {
             if let data = entry.cover, let image = UIImage(data: data) {
@@ -73,7 +88,6 @@ struct MiniPlayer: View {
             }
         }
         .foregroundStyle(.white)
-        .containerBackground(for: .widget) { Color(red: 0.06, green: 0.08, blue: 0.1) }
     }
 }
 

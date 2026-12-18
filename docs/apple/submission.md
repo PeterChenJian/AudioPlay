@@ -1,7 +1,7 @@
-<!-- docs/apple/submission.md v1.9.11 | author: Peter | copyright (c) 2026 Peter
+<!-- docs/apple/submission.md v1.9.12 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-17T10:14:16+08:00
-     updated: 2026-12-17T10:14:16+08:00
-     desc: 整理签名、隐私回答、审核路径、实机截图和发布前待确认事项。 -->
+     updated: 2026-12-18T15:14:36+08:00
+     desc: 同步最低系统版本并补充旧版小组件及屏幕安全区实机检查。 -->
 
 # PPlayer · Apple 提交核对表
 
@@ -11,7 +11,7 @@
 
 | 字段 | 建议填写或操作 |
 | --- | --- |
-| 平台与设备 | iOS 通用应用，iPhone 和 iPad 共用一个条目，最低系统 17.0 |
+| 平台与设备 | iOS 通用应用，iPhone 和 iPad 共用一个条目，最低系统 16.0 |
 | 主要语言 | 简体中文，增加英语（美国）本地化。首次建档前确认主要语言与名称可用性 |
 | SKU | 建议 PPLAYER-IOS-001，在账号内确认唯一后填写 |
 | 分类 | 主类音乐 Music，次类图书 Books |
@@ -42,7 +42,7 @@
 
 ## 在 Mac 上验证与签名
 
-1. 使用符合 [Apple 当前提交要求](https://developer.apple.com/news/upcoming-requirements/) 的 Xcode 和 SDK。项目生成时的最低提交工具要求为 Xcode 26 和 iOS 26 SDK。最低支持版本可以保持 iOS 17。
+1. 使用符合 [Apple 当前提交要求](https://developer.apple.com/news/upcoming-requirements/) 的 Xcode 和 SDK。项目生成时的最低提交工具要求为 Xcode 26 和 iOS 26 SDK。工程最低部署目标为 iOS 16.0。
 2. 解压 Xcode 工程，进入 PPlayer-Apple。执行 ./build-unsigned.sh，检查模拟器及设备架构能否编译，并核对应用和组件内各自的隐私清单。此步骤不生成可提交的签名包。
 3. 在 Apple Developer 中为 apple-fields.json 中列出的主程序和组件注册两个 App ID，并为两者启用同一 App Group。若标识被占用，先核实自有账号和现有标识，避免直接修改共用的 Android 包名。
 4. 用 Xcode 打开 PPlayer.xcodeproj，分别为 PPlayer 与 PPlayerWidget 选择同一 Team，使用自动签名，在 Signing & Capabilities 核对 App Groups、主程序后台音频和组件嵌入。签名私钥保存在钥匙串中。
@@ -64,6 +64,7 @@ Tap the version number on the player, then Privacy Policy. The policy is availab
 - [ ] 两种机型冷启动、无网络试听、切换语言、关于页政策阅读与滚动，确认与公开政策一致。
 - [ ] 本机及 iCloud Drive 文件导入、拒绝或取消选择、重复目录、同名不同路径、低存储空间及重新启动。
 - [ ] 两个播放列表各自恢复位置、倍速、循环。锁屏越过曲目末尾、耳机跳转、断开蓝牙和来电后恢复。
+- [ ] 在运行 iOS 16 的 iPhone X 上核对刘海、底部手势区、横屏和小组件背景，再对照 iOS 17 及以上设备。
 - [ ] 组件五个按钮、冷启动跳转、封面更新与曲名显示。iPad 横竖屏及窄窗口不遮挡控件。
 - [ ] 应用与小组件签名、隐私报告、备份策略、删除 App 后数据行为及大文件存储占用。
 

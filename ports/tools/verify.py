@@ -1,7 +1,7 @@
-# ports/tools/verify.py v1.9.11 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/verify.py v1.9.12 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-17T10:18:13+08:00
-# desc: 支持 Apple 单独验收，核对上架字段、公开网页、两个目标的隐私清单与构建号。
+# updated: 2026-12-18T15:14:36+08:00
+# desc: 核验 iOS 16 的 Debug 和 Release 配置及提交资料，避免再次排除 iPhone X。
 
 from pathlib import Path
 import hashlib
@@ -88,6 +88,9 @@ for system in systems:
                 plist=plistlib.loads(z.read(base+target+'.plist'))
                 assert plist['CFBundleShortVersionString']==version and plist['CFBundleVersion']==meta['versionCode']
             project=z.read(base+'PPlayer.xcodeproj/project.pbxproj').decode()
+            assert project.count('IPHONEOS_DEPLOYMENT_TARGET = "16.0";') == 2
+            assert project.count('IPHONEOS_DEPLOYMENT_TARGET =') == 2
+            assert project.count('TARGETED_DEVICE_FAMILY = "1,2";') == 2
             assert project.count('isa = PBXNativeTarget;')==2 and 'Embed App Extensions' in project
             manifest = z.read(base+'PrivacyInfo.xcprivacy')
             assert manifest == (root/'ports/ios/PrivacyInfo.xcprivacy').read_bytes()
@@ -109,6 +112,7 @@ check_manifest(materials)
 with zipfile.ZipFile(materials) as z:
     assert z.testzip() is None
     fields = json.loads(z.read('apple-fields.json'))
+    assert fields['minimumOSVersion'] == '16.0'
     assert fields['commit'] == expected['commit'] and fields['version'] == version
     assert fields['build'] == meta['versionCode'] and fields['bundleId'] == meta['applicationId']
     assert fields['widgetId'] == fields['bundleId']+'.widget' and fields['appGroup'] == 'group.'+fields['bundleId']

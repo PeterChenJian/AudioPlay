@@ -1,7 +1,7 @@
-# ports/tools/ios.py v1.9.11 | author: Peter | copyright (c) 2026 Peter
+# ports/tools/ios.py v1.9.12 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-15T19:20:51+08:00
-# updated: 2026-12-17T10:18:13+08:00
-# desc: 导出 Apple 上架字段和可托管网页，嵌入共享隐私清单与图标。
+# updated: 2026-12-18T15:14:36+08:00
+# desc: 生成 iOS 16 通用应用和小组件工程，在 Mac 编译后检查实际最低系统要求。
 
 from pathlib import Path
 import hashlib
@@ -20,6 +20,7 @@ version = info['version']
 code = str(info['versionCode'])
 name = info['name']
 bundle = info['applicationId']
+minimum_os = '16.0'
 out = root / 'build' / (name + '-' + version)
 project = work / 'Apple'
 if project.exists():
@@ -100,7 +101,7 @@ for target,suffix,kind,sources,resources in [
     targets.append(obj(target+'Target','PBXNativeTarget',buildConfigurationList=settings(target,values),buildPhases=phases,buildRules=[],dependencies=deps,name=product,productName=product,productReference=ref,productType='com.apple.product-type.'+kind))
 productsGroup=obj('Products','PBXGroup',children=products,name='Products',sourceTree='<group>')
 group=obj('Group','PBXGroup',children=list(refs.values())+[productsGroup],sourceTree='<group>')
-proj=obj('Project','PBXProject',buildConfigurationList=settings('Project',dict(SDKROOT='iphoneos',SUPPORTED_PLATFORMS='iphoneos iphonesimulator',TARGETED_DEVICE_FAMILY='1,2',IPHONEOS_DEPLOYMENT_TARGET='17.0',SWIFT_VERSION='5.0',CLANG_ENABLE_MODULES='YES')),compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','Base'],mainGroup=group,productRefGroup=productsGroup,projectDirPath='',projectRoot='',targets=targets[::-1])
+proj=obj('Project','PBXProject',buildConfigurationList=settings('Project',dict(SDKROOT='iphoneos',SUPPORTED_PLATFORMS='iphoneos iphonesimulator',TARGETED_DEVICE_FAMILY='1,2',IPHONEOS_DEPLOYMENT_TARGET=minimum_os,SWIFT_VERSION='5.0',CLANG_ENABLE_MODULES='YES')),compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','Base'],mainGroup=group,productRefGroup=productsGroup,projectDirPath='',projectRoot='',targets=targets[::-1])
 
 def encode(value, depth=0):
     """Serialize a PBX value at indentation depth. Returns OpenStep text. Raises TypeError on non-JSON values."""
@@ -143,6 +144,7 @@ for sdk in iphonesimulator iphoneos; do
     dir="build/$sdk/Build/Products/Release-$sdk"
     test -d "$dir/{name}.app/PlugIns/{name}Widget.appex"
     for bundle in "$dir/{name}.app" "$dir/{name}.app/PlugIns/{name}Widget.appex"; do
+        test "$(plutil -extract MinimumOSVersion raw "$bundle/Info.plist")" = "{minimum_os}"
         plutil -lint "$bundle/PrivacyInfo.xcprivacy"
         test "$(plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$bundle/PrivacyInfo.xcprivacy")" = "1C8F.1"
     done
@@ -165,7 +167,7 @@ print(archive,sha)
 documents = root/'docs/apple'
 store = (documents/'store.md').read_text()
 guide = (documents/'submission.md').read_text()
-fields = dict(version=version,build=code,commit=info['commit'],copyright=info['copyright'],
+fields = dict(minimumOSVersion=minimum_os,version=version,build=code,commit=info['commit'],copyright=info['copyright'],
               bundleId=bundle,widgetId=bundle+'.widget',appGroup='group.'+bundle,
               reviewNotes=guide.split('## App Review Notes\n\n')[1].split('\n## ')[0].strip(),
               localizations={})
