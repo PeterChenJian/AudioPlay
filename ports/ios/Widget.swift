@@ -1,7 +1,7 @@
-// ports/ios/Widget.swift v1.9.12 | author: Peter | copyright (c) 2026 Peter
+// ports/ios/Widget.swift v1.9.14 | author: Peter | copyright (c) 2026 Peter
 // created: 2026-12-15T19:20:51+08:00
-// updated: 2026-12-18T15:14:36+08:00
-// desc: 为 iOS 16 提供普通背景，较新系统继续使用 WidgetKit 容器背景。
+// updated: 2026-12-18T15:28:01+08:00
+// desc: 在提取图标数组后显式返回小组件控件，修复 Swift 编译错误。
 
 import SwiftUI
 import WidgetKit
@@ -67,7 +67,7 @@ struct MiniPlayer: View {
     /// - Returns: The shared controls. Does not throw.
     private var controls: some View {
         let icons = ["backward.end.fill","gobackward.5",entry.loading ? "hourglass.circle" : (entry.playing ? "pause.circle" : "play.circle"),"goforward.5","forward.end.fill"]
-        HStack(spacing: 6) {
+        return HStack(spacing: 6) {
             if let data = entry.cover, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56)
                     .clipShape(RoundedRectangle(cornerRadius: 9))
