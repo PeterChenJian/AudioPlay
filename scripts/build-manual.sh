@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/build-manual.sh v1.9.10 | author: Peter | copyright (c) 2026 Peter
+# scripts/build-manual.sh v1.9.13 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-13T15:00+08:00
-# updated: 2026-12-17T09:29:57+08:00
-# desc: 生成逐文件源码指纹，将作品编号和完整摘要写入 APK 及两份清单。
+# updated: 2026-12-18T15:21:58+08:00
+# desc: 为无密钥运行器提供未签名构建，生产签名仍由本机验证。
 # 不依赖 Gradle daemon 的离线构建路径：aapt2 + kotlinc(embeddable) + d8 + apksigner。
 # 用途：受限环境（禁止本地套接字，Gradle daemon 起不来）时仍能产出可安装 APK。
 set -euo pipefail
@@ -78,7 +78,7 @@ sed "s|<manifest |<manifest package=\"$APP_ID\" |" \
 grep -Fq "package=\"$APP_ID\"" "$WORK/AndroidManifest.xml" || { echo "manifest package 注入失败"; exit 1; }
 
 # debuggable 标志：release 包必须关掉，否则系统按可调试点亮状态栏钥匙、且允许被调试附加。
-if [ "$BUILD_TYPE" = "release" ]; then
+if [ "$BUILD_TYPE" != "debug" ]; then
   sed -i 's|<application|<application android:debuggable="false"|' "$WORK/AndroidManifest.xml"
 fi
 
@@ -189,22 +189,29 @@ case "$BUILD_TYPE" in
       export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-${ANDROID_KEYSTORE_PASSWORD:?缺少生产签名口令}}"
     fi
     ;;
-  *) echo "BUILD_TYPE 只支持 debug|release，当前: $BUILD_TYPE"; exit 1 ;;
+  unsigned) ;;
+  *) echo "BUILD_TYPE 只支持 debug|release|unsigned，当前: $BUILD_TYPE"; exit 1 ;;
 esac
 
 APK="$OUT/${APP_NAME}-${BUILD_TYPE}-${APP_VERSION}.apk"
 info "7/7 打包 APK 并签名（type=$BUILD_TYPE）"
-if [ "$BUILD_TYPE" = release ] && [ -z "$KS" ]; then
-  python3 "$PROJECT_DIR/scripts/release-key.py" "$STAGED"
+if [ "$BUILD_TYPE" = unsigned ]; then
+  CERT_SHA256=""
+  "$BT/zipalign" -f 4 "$STAGED" "$STAGED.aligned"
+  mv "$STAGED.aligned" "$STAGED"
 else
-  "$BT/apksigner" sign --ks "$KS" --ks-pass "$KS_PASS" --key-pass "$KEY_PASS" --ks-key-alias "$KS_ALIAS" \
-    --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$STAGED"
-fi
-SIGNATURE="$("$BT/apksigner" verify --print-certs "$STAGED")"
-CERT_SHA256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$SIGNATURE")"
-if [ "$BUILD_TYPE" = release ] && [ "$CERT_SHA256" != "$(cat "$PROJECT_DIR/docs/release-cert.sha256")" ]; then
-  echo "生产包签名不匹配，未发布"
-  exit 1
+  if [ "$BUILD_TYPE" = release ] && [ -z "$KS" ]; then
+    python3 "$PROJECT_DIR/scripts/release-key.py" "$STAGED"
+  else
+    "$BT/apksigner" sign --ks "$KS" --ks-pass "$KS_PASS" --key-pass "$KEY_PASS" --ks-key-alias "$KS_ALIAS" \
+      --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$STAGED"
+  fi
+  SIGNATURE="$("$BT/apksigner" verify --print-certs "$STAGED")"
+  CERT_SHA256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$SIGNATURE")"
+  if [ "$BUILD_TYPE" = release ] && [ "$CERT_SHA256" != "$(cat "$PROJECT_DIR/docs/release-cert.sha256")" ]; then
+    echo "生产包签名不匹配，未发布"
+    exit 1
+  fi
 fi
 mv "$STAGED" "$APK"
 if [ -f "$STAGED.idsig" ]; then mv "$STAGED.idsig" "$APK.idsig"; fi
@@ -213,7 +220,9 @@ info "8/8 写构建清单（共识 2.4：构件旁留机器可读凭据）"
 TOOLS="java=$("$JDK/bin/java" -version 2>&1 | head -1 | tr -d '"')"
 # commit：优先取 HEAD 指向的分支 ref；packed-ref / 无 git 时留 unknown，不猜。
 COMMIT="unknown"
-if [ -f "$PROJECT_DIR/.git/HEAD" ]; then
+if git -C "$PROJECT_DIR" rev-parse --verify HEAD >/dev/null 2>&1; then
+  COMMIT="$(git -C "$PROJECT_DIR" rev-parse HEAD)"
+elif [ -f "$PROJECT_DIR/.git/HEAD" ]; then
   head_line="$(head -1 "$PROJECT_DIR/.git/HEAD" | tr -d '\r')"
   case "$head_line" in
     ref:*) COMMIT="$(head -1 "$PROJECT_DIR/.git/${head_line#ref: }" 2>/dev/null | tr -d ' \n')" ;;

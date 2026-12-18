@@ -1,0 +1,158 @@
+# .github/workflows/build.yml v1.9.13 | author: Peter | copyright (c) 2026 Peter
+# created: 2026-12-18T15:23:41+08:00
+# updated: 2026-12-18T15:23:41+08:00
+# desc: 使用公开仓库标准运行器验证所有平台，仅在正式标签上合并已签名的生产包。
+
+name: PPlayer builds
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: pplayer-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PPLAYER_COMMIT: ${{ github.sha }}
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3
+        with:
+          cache: false
+      - run: mise exec python@3.12.16 -- bash scripts/ci/android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned
+          path: app/build-manual/*/PPlayer-unsigned-*
+          retention-days: 1
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+        with:
+          cache: false
+      - name: Select Xcode 26
+        run: |
+          developer=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$developer"
+          echo "DEVELOPER_DIR=$developer/Contents/Developer" >> "$GITHUB_ENV"
+      - run: mise exec -- npm ci --prefix ports --ignore-scripts --no-audit --no-fund
+      - run: mise run ports-apple
+      - run: mise exec python@3.12.16 -- python ports/tools/verify.py --apple-only
+      - run: bash scripts/ci/apple.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: iphone-ipad-unsigned
+          path: build/ios/
+          if-no-files-found: error
+          retention-days: 1
+
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+        with:
+          cache: false
+      - run: mise exec -- npm ci --prefix ports --ignore-scripts --no-audit --no-fund
+      - run: mise exec -- node --test tools/fingerprint.test.mjs
+      - run: mise run ports-build
+      - name: Verify packaged files
+        run: |
+          if ! command -v desktop-file-validate >/dev/null; then
+            apt-get download desktop-file-utils
+            dpkg-deb -x desktop-file-utils*.deb "$RUNNER_TEMP/desktop"
+            export PATH="$RUNNER_TEMP/desktop/usr/bin:$PATH"
+          fi
+          mise run ports-verify
+      - name: Build and extract Windows installer
+        run: |
+          curl -fsSL --retry 3 https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z -o build/nsis.7z
+          echo '9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa  build/nsis.7z' | sha256sum -c -
+          mise exec 7zip@26.06 -- 7zz x -obuild/nsis build/nsis.7z
+          export NSISDIR="$PWD/build/nsis"
+          chmod +x "$NSISDIR/linux/makensis"
+          mise exec python@3.12.16 7zip@26.06 -- python scripts/ci/windows.py
+          mkdir build/mac-input
+          cp build/PPlayer-*/*-macOS-*.zip{,.sha256} build/mac-input/
+          cp build/PPlayer-*/*.deb build/PPlayer-*/source-fingerprint.json build/ports-work/build-info.json build/release/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-ubuntu
+          path: build/release/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mac-input
+          path: build/mac-input/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    needs: desktop
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mac-input
+          path: build/mac-input
+      - run: bash scripts/ci/macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-pkg
+          path: build/release/*.pkg
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios, desktop, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+        with:
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-ubuntu
+          path: build/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: macos-pkg
+          path: build/release
+      - run: mise exec python@3.12.16 -- python scripts/ci/publish.py
+        env:
+          GH_TOKEN: ${{ github.token }}

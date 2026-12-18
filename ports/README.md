@@ -1,7 +1,7 @@
-<!-- ports/README.md v1.9.12 | author: Peter | copyright (c) 2026 Peter
+<!-- ports/README.md v1.9.13 | author: Peter | copyright (c) 2026 Peter
      created: 2026-12-15T19:20:51+08:00
-     updated: 2026-12-18T15:14:36+08:00
-     desc: 记录 iOS 16 部署目标和 iPhone X 真机验证边界。 -->
+     updated: 2026-12-18T15:25:42+08:00
+     desc: 说明标准运行器的手动构建、标签发布与本机签名边界。 -->
 # PPlayer 桌面及 Apple 客户端
 
 桌面版通过 Electron 提供本地窗口与系统选取器。iPhone 和 iPad 使用 UIKit、WKWebView、AVPlayer 及 WidgetKit。构建脚本从项目根目录的 `version.properties` 读取版本和作者，并从 Android 资源生成七种语言、使用条款、封面及示例音频。程序启动无需连接开发服务器。
@@ -73,3 +73,13 @@ PPLAYER_TEST_DIR="$(mktemp -d)" mise exec -- ports/node_modules/.bin/electron bu
 ### 验证边界
 
 `ports-verify` 检查 Windows 可执行文件和 macOS 二进制架构、包内版本、资源一致性、Debian 包字段、Xcode 工程结构及校验值。跨平台静态检查不能证明程序在目标系统上运行成功。Windows、macOS、iPhone 和 iPad 仍需分别验证安装、导入、后台续播、媒体按钮与组件。
+
+## GitHub Actions
+
+在 GitHub 的 Actions → PPlayer builds 中选择 Run workflow 验证当前分支。公开仓库使用标准 Ubuntu 和 macOS 运行器。临时产物保留一天。Android 的 unsigned 包与 iOS 的未签名设备构建均不能直接用于正式安装。iPhone 和 iPad 共用工程，模拟器和设备分别编译。macOS 的应用为临时签名，PKG 未公证，Windows 安装包未签名。
+
+正式发布前将版本与代码一并提交至 GitHub main，准备好仓库外的 Markdown 发布说明。仅在要发布该版本时，在保管生产密钥的本机运行以下命令。
+
+    mise exec gh@2.83.2 -- bash scripts/ci/stage.sh /path/to/release-notes.md
+
+命令会生成生产 APK，验签后创建 GitHub 草稿并推送版本标签。所有平台成功后工作流自动发布为 Latest。密钥留在本机。没有匹配草稿、生产证书或提交时，发布会停止。失败时保留草稿，检查 Actions 日志，避免覆盖已公开版本。生产签名和 Apple 开发者凭据均不需要配置到 GitHub。
