@@ -1,7 +1,7 @@
-# scripts/ci/apple.sh v1.9.13 | author: Peter | copyright (c) 2026 Peter
+# scripts/ci/apple.sh v1.9.15 | author: Peter | copyright (c) 2026 Peter
 # created: 2026-12-18T15:23:41+08:00
-# updated: 2026-12-18T15:23:41+08:00
-# desc: 编译并验收模拟器和设备应用，分别归档且明确设备包未签名。
+# updated: 2026-12-18T15:29:44+08:00
+# desc: 修正设备可执行文件的 arm64 架构校验参数顺序。
 
 set -euo pipefail
 version=$(sed -n 's/^app.version=//p' version.properties)
@@ -17,7 +17,7 @@ for sdk in iphonesimulator iphoneos; do
   test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$version"
   grep -Fq "$GITHUB_SHA" "$app/web/config.js"
   if [[ "$sdk" = iphoneos ]]; then
-    lipo -verify_arch arm64 "$app/PPlayer"
+    lipo "$app/PPlayer" -verify_arch arm64
     test ! -f "$app/embedded.mobileprovision"
   fi
   ditto -c -k --keepParent "$app" "$out/PPlayer-$version-$sdk-unsigned.zip"
